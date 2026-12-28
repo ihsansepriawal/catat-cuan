@@ -1,12 +1,14 @@
 const CACHE_VERSION = 'catat-cuan-v1';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
-const CORE_ASSETS = [
-  './',
+const REQUIRED_ASSETS = [
   './index.html',
   './styles.css',
   './app.js',
-  './manifest.webmanifest',
+  './manifest.webmanifest'
+];
+const OPTIONAL_ASSETS = [
+  './',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -25,7 +27,10 @@ const CDN_HOSTS = new Set([
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC_CACHE);
-    await cache.addAll(CORE_ASSETS);
+    await cache.addAll(REQUIRED_ASSETS);
+    await Promise.all(OPTIONAL_ASSETS.map(async (asset) => {
+      try { await cache.add(asset); } catch (err) {}
+    }));
     const runtime = await caches.open(RUNTIME_CACHE);
     await Promise.all(CDN_ASSETS.map(async (url) => {
       try {

@@ -56,10 +56,10 @@
         <div class="hero-card">
           <div class="hero-top">
             <div class="profile-row">
-              <div class="avatar" aria-hidden="true">IH</div>
+              <div class="avatar" id="userAvatarInitials" aria-hidden="true">TC</div>
               <div>
                 <div class="greeting-small">Selamat datang kembali</div>
-                <div class="greeting-name">Halo, Ihsan</div>
+                <div class="greeting-name">Halo, <span id="userGreeting">Teman Cuan</span></div>
               </div>
             </div>
             <div style="display:flex;gap:8px;">
@@ -295,6 +295,14 @@
             </div>
             <button type="button" class="btn btn-secondary" id="pwaInstallBtn" style="display:none;">Install App</button>
           </div>
+          <div class="setting-name-edit">
+            <div class="setting-title">Nama Pengguna</div>
+            <div class="setting-desc">Ubah nama sapaan di Beranda</div>
+            <div class="setting-name-controls">
+              <input class="input" id="settingsUserName" type="text" maxlength="40" placeholder="Nama kamu" />
+              <button type="button" class="btn btn-secondary" id="saveUserNameBtn">Simpan</button>
+            </div>
+          </div>
         </div>
 
         <div class="card" style="margin-bottom: 16px;">
@@ -349,23 +357,26 @@
 
         <div class="card" style="margin-bottom: 16px;">
           <div class="setting-title" style="margin-bottom: 12px;">Manajemen Data</div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;">
-            <button class="btn btn-secondary" id="exportJsonBtn">
-              <i data-lucide="download" style="width:16px;height:16px;"></i><span>Export JSON Backup</span>
+          <div class="data-management-grid">
+            <button class="btn btn-secondary data-management-export" id="exportJsonBtn">
+              <i data-lucide="download" style="width:16px;height:16px;"></i><span>Export JSON</span>
             </button>
-            <button class="btn btn-secondary" id="importJsonBtn">
-              <i data-lucide="upload" style="width:16px;height:16px;"></i><span>Import JSON Backup</span>
+            <button class="btn btn-secondary data-management-import" id="importJsonBtn">
+              <i data-lucide="upload" style="width:16px;height:16px;"></i><span>Import JSON</span>
             </button>
             <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
-            <button class="btn btn-danger" id="resetDataBtn">
+            <button class="btn btn-danger data-management-reset" id="resetDataBtn">
               <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Reset Data Dummy</span>
+            </button>
+            <button class="btn btn-danger data-management-delete" id="deleteAllDataBtn">
+              <i data-lucide="circle-x" style="width:16px;height:16px;"></i><span>Hapus Semua Data</span>
             </button>
           </div>
         </div>
 
         <div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">
           <strong style="color:var(--text);">Catat Cuan · Prototype Keuangan Pribadi</strong><br />
-          Seluruh data tersimpan lokal di browser kamu menggunakan <code>localStorage</code>.
+          Data utama tersimpan di IndexedDB (<code>catat_cuan_db</code>); preferensi tampilan tersimpan di <code>localStorage</code>.
         </div>
       </section>
     </main>
@@ -388,6 +399,59 @@
         <i data-lucide="settings"></i>
       </button>
     </nav>
+  </div>
+
+  <!-- ==================== SETUP AWAL ==================== -->
+  <div class="setup-overlay" id="setupOverlay" role="dialog" aria-modal="true" aria-labelledby="setupTitle" hidden>
+    <section class="setup-card">
+      <div class="setup-heading">
+        <div class="setup-mark"><i data-lucide="wallet-cards"></i></div>
+        <div>
+          <p class="setup-eyebrow">Selamat datang</p>
+          <h1 id="setupTitle">Setup Awal</h1>
+          <p class="page-sub">Atur dompet dan tema sebelum mulai mencatat.</p>
+        </div>
+      </div>
+      <form id="setupForm">
+        <label class="setup-field">
+          <span>Nama Pengguna</span>
+          <input class="input" id="setupUserName" type="text" maxlength="40" placeholder="Contoh: Rani" required autocomplete="name" />
+        </label>
+
+        <div class="setup-section-heading">
+          <div>
+            <h2>Dompet awal</h2>
+            <p class="page-sub">Mulai dengan satu dompet, lalu tambah bila perlu.</p>
+          </div>
+          <button type="button" class="setup-add-wallet" id="setupAddWalletBtn">+ Tambah</button>
+        </div>
+        <div class="setup-wallet-rows" id="setupWalletRows"></div>
+
+        <div class="setup-section-heading setup-theme-heading">
+          <div>
+            <h2>Tampilan</h2>
+            <p class="page-sub">Pilih tema warna dan mode.</p>
+          </div>
+        </div>
+        <div class="setup-theme-options">
+          <button type="button" class="setup-theme-option" data-setup-color-theme="indigo"><span class="setup-theme-dot indigo"></span>Indigo Classic</button>
+          <button type="button" class="setup-theme-option" data-setup-color-theme="emerald"><span class="setup-theme-dot emerald"></span>Emerald Cuan</button>
+          <button type="button" class="setup-theme-option" data-setup-color-theme="coral"><span class="setup-theme-dot coral"></span>Sunset Coral</button>
+          <button type="button" class="setup-theme-option" data-setup-color-theme="slate"><span class="setup-theme-dot slate"></span>Midnight Slate</button>
+        </div>
+        <label class="setup-mode-row">
+          <span><strong>Mode Gelap</strong><small>Pratinjau langsung</small></span>
+          <span class="switch"><input type="checkbox" id="setupDarkModeToggle" /><span class="slider"></span></span>
+        </label>
+
+        <button class="btn btn-primary setup-submit" type="submit">Mulai Catat Cuan</button>
+      </form>
+      <div class="setup-secondary-actions">
+        <button type="button" id="setupImportBtn">Import Backup JSON</button>
+        <span aria-hidden="true">atau</span>
+        <button type="button" id="setupSampleBtn">Coba dengan Data Contoh</button>
+      </div>
+    </section>
   </div>
 
   <!-- ==================== MODAL: TAMBAH / EDIT TRANSAKSI ==================== -->
@@ -455,6 +519,7 @@
         <button class="icon-btn" data-close="transferModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
       </div>
       <form id="transferForm" novalidate>
+        <input type="hidden" id="trId" />
         <div class="form-group">
           <label class="form-label" for="trFrom">Dari Dompet</label>
           <select id="trFrom" class="select"></select>
@@ -474,8 +539,9 @@
           <input type="text" id="trNote" class="input" placeholder="Misal: Top Up GoPay mingguan" />
         </div>
         <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="trDeleteBtn" style="display:none;">Hapus</button>
           <button type="button" class="btn btn-secondary" data-close="transferModal">Batal</button>
-          <button type="submit" class="btn btn-primary">Kirim Transfer</button>
+          <button type="submit" class="btn btn-primary" id="trSubmitBtn">Kirim Transfer</button>
         </div>
       </form>
     </div>
@@ -534,6 +600,21 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close="confirmResetModal">Batal</button>
         <button type="button" class="btn btn-danger" id="confirmResetYesBtn">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: HAPUS SEMUA DATA ==================== -->
+  <div class="modal-backdrop" id="deleteAllDataModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Hapus Semua Data?</h2>
+        <button class="icon-btn" data-close="deleteAllDataModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <p style="font-size:14px;color:var(--text-muted);">Semua dompet, transaksi, dan nama pengguna akan dihapus. Setup Awal akan muncul kembali.</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn">Hapus Semua</button>
       </div>
     </div>
   </div>
