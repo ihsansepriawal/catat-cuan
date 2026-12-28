@@ -2,6 +2,9 @@
        1. KONSTANTA & DATA DUMMY AWAL (6 Bulan hingga Desember 2026)
     ========================================================================= */
     const STORAGE_KEY = 'catat_cuan_prototype_v2';
+    const UI_PREFERENCES_KEY = 'catat_cuan_ui_preferences_v1';
+    const DB_NAME = 'catat_cuan_db';
+    const DB_VERSION = 1;
     const TODAY = '2026-12-28';
 
     const CATEGORIES = {
@@ -78,7 +81,8 @@
     /* =========================================================================
        2. STATE MANAGEMENT
     ========================================================================= */
-    let state = loadState();
+    let state = createSeedState();
+    let dbPromise = null;
     let donutType = 'expense';
     let txModalType = 'expense';
     let historyType = 'all';
@@ -86,20 +90,135 @@
     let donutChartInst = null;
     let trendChartInst = null;
 
-    function loadState() {
+    function openDatabase() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('transactions')) db.createObjectStore('transactions', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('wallets')) db.createObjectStore('wallets', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Gagal membuka IndexedDB'));
+      });
+      return dbPromise;
+    }
+
+    function requestValue(request) {
+      return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Permintaan IndexedDB gagal'));
+      });
+    }
+
+    async function readDatabaseState(db) {
+      const tx = db.transaction(['transactions', 'wallets', 'meta'], 'readonly');
+      const transactionsRequest = tx.objectStore('transactions').getAll();
+      const walletsRequest = tx.objectStore('wallets').getAll();
+      const appStateRequest = tx.objectStore('meta').get('appState');
+      const migratedRequest = tx.objectStore('meta').get('migrationComplete');
+      const [transactions, wallets, appState, migrated] = await Promise.all([
+        requestValue(transactionsRequest), requestValue(walletsRequest), requestValue(appStateRequest), requestValue(migratedRequest)
+      ]);
+      return { transactions, wallets, appState: appState?.value, migrated: migrated?.value === true };
+    }
+
+    function getUIPreferences() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createSeedState();
-        return { ...createSeedState(), ...JSON.parse(raw) };
+        const raw = localStorage.getItem(UI_PREFERENCES_KEY);
+        return raw ? JSON.parse(raw) : {};
       } catch (err) {
-        return createSeedState();
+        return {};
       }
     }
 
-    function saveState() {
+    function applyUIPreferences(nextState) {
+      const preferences = getUIPreferences();
+      if (preferences.theme === 'light' || preferences.theme === 'dark') nextState.theme = preferences.theme;
+      if (THEME_LABELS[preferences.colorTheme]) nextState.colorTheme = preferences.colorTheme;
+      if (typeof preferences.hideBalance === 'boolean') nextState.hideBalance = preferences.hideBalance;
+      return nextState;
+    }
+
+    function saveUIPreferences() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify({
+          theme: state.theme,
+          colorTheme: state.colorTheme,
+          hideBalance: state.hideBalance
+        }));
       } catch (err) {}
+    }
+
+    async function persistStateToDatabase(snapshot) {
+      const db = await openDatabase();
+      const tx = db.transaction(['transactions', 'wallets', 'meta'], 'readwrite');
+      const done = new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Gagal menyimpan IndexedDB'));
+        tx.onabort = () => reject(tx.error || new Error('Penyimpanan IndexedDB dibatalkan'));
+      });
+      const transactionStore = tx.objectStore('transactions');
+      const walletStore = tx.objectStore('wallets');
+      const metaStore = tx.objectStore('meta');
+      transactionStore.clear();
+      walletStore.clear();
+      snapshot.transactions.forEach(item => transactionStore.put(item));
+      snapshot.wallets.forEach(item => walletStore.put(item));
+      const { transactions, wallets, ...appState } = snapshot;
+      metaStore.put({ key: 'appState', value: appState });
+      metaStore.put({ key: 'migrationComplete', value: true });
+      await done;
+    }
+
+    async function saveState() {
+      saveUIPreferences();
+      try {
+        await persistStateToDatabase(state);
+        return true;
+      } catch (err) {
+        console.error('Gagal menyimpan data ke IndexedDB:', err);
+        showToast('Gagal menyimpan data lokal');
+        return false;
+      }
+    }
+
+    async function initializeState() {
+      const db = await openDatabase();
+      const stored = await readDatabaseState(db);
+      const seed = createSeedState();
+      if (!stored.migrated) {
+        let legacy = null;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.wallets) && Array.isArray(parsed.transactions)) legacy = parsed;
+          }
+        } catch (err) {}
+        state = applyUIPreferences({ ...seed, ...(legacy || {}) });
+        if (legacy && !localStorage.getItem(UI_PREFERENCES_KEY)) {
+          try {
+            localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify({
+              theme: legacy.theme,
+              colorTheme: legacy.colorTheme,
+              hideBalance: legacy.hideBalance
+            }));
+          } catch (err) {}
+        }
+        await persistStateToDatabase(state);
+        try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
+      } else {
+        state = applyUIPreferences({
+          ...seed,
+          ...(stored.appState || {}),
+          wallets: stored.wallets,
+          transactions: stored.transactions
+        });
+      }
+      saveUIPreferences();
     }
 
     /* =========================================================================
@@ -204,9 +323,9 @@
       });
     }
 
-    function switchTab(tab) {
+    async function switchTab(tab) {
       state.activeTab = tab;
-      saveState();
+      await saveState();
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(`screen-${tab}`).classList.add('active');
       document.querySelectorAll('[data-nav]').forEach(btn => {
@@ -383,11 +502,11 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          onClick: (evt, els) => {
+          onClick: async (evt, els) => {
             if (els.length > 0) {
               const idx = els[0].index;
               state.selectedMonth = monthlyTotals[idx].key;
-              saveState();
+              await saveState();
               renderStats();
               if (window.lucide) lucide.createIcons();
             }
@@ -689,7 +808,7 @@
     /* =========================================================================
        7. EVENT LISTENERS
     ========================================================================= */
-    document.addEventListener('click', (e) => {
+    document.addEventListener('click', async (e) => {
       const navBtn = e.target.closest('[data-nav]');
       if (navBtn) return switchTab(navBtn.dataset.nav);
 
@@ -751,7 +870,7 @@
         const nextTheme = colorThemeBtn.dataset.selectColorTheme;
         if (THEME_LABELS[nextTheme]) {
           state.colorTheme = nextTheme;
-          saveState();
+          await saveState();
           renderAll();
           showToast(`Tema ${THEME_LABELS[nextTheme]} diterapkan`);
         }
@@ -775,9 +894,9 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    function toggleTheme() {
+    async function toggleTheme() {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
-      saveState();
+      await saveState();
       renderAll();
       showToast(state.theme === 'dark' ? 'Mode Gelap aktif' : 'Mode Terang aktif');
     }
@@ -787,9 +906,9 @@
     document.getElementById('sidebarThemeBtn').onclick = toggleTheme;
     document.getElementById('mobileThemeBtn').onclick = toggleTheme;
     document.getElementById('notifBtn').onclick = () => openModal('notifModal');
-    document.getElementById('toggleBalanceBtn').onclick = () => {
+    document.getElementById('toggleBalanceBtn').onclick = async () => {
       state.hideBalance = !state.hideBalance;
-      saveState();
+      await saveState();
       renderAll();
     };
 
@@ -811,19 +930,19 @@
     document.getElementById('historyWalletFilter').onchange = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
     document.getElementById('statsPeriodSelect').onchange = () => renderStats();
 
-    document.getElementById('settingsThemeToggle').onchange = (e) => {
+    document.getElementById('settingsThemeToggle').onchange = async (e) => {
       state.theme = e.target.checked ? 'dark' : 'light';
-      saveState();
+      await saveState();
       renderAll();
     };
-    document.getElementById('settingsHideBalanceToggle').onchange = (e) => {
+    document.getElementById('settingsHideBalanceToggle').onchange = async (e) => {
       state.hideBalance = e.target.checked;
-      saveState();
+      await saveState();
       renderAll();
     };
 
     // Forms: Transaction
-    document.getElementById('txForm').onsubmit = (e) => {
+    document.getElementById('txForm').onsubmit = async (e) => {
       e.preventDefault();
       const amount = Number(document.getElementById('txAmount').value);
       const title = document.getElementById('txTitle').value.trim();
@@ -857,22 +976,22 @@
         state.transactions.unshift(payload);
         showToast('Transaksi berhasil dicatat');
       }
-      saveState();
+      await saveState();
       closeModal('txModal');
       renderAll();
     };
 
-    document.getElementById('txDeleteBtn').onclick = () => {
+    document.getElementById('txDeleteBtn').onclick = async () => {
       const id = document.getElementById('txId').value;
       state.transactions = state.transactions.filter(t => t.id !== id);
-      saveState();
+      await saveState();
       closeModal('txModal');
       renderAll();
       showToast('Transaksi dihapus');
     };
 
     // Forms: Transfer
-    document.getElementById('transferForm').onsubmit = (e) => {
+    document.getElementById('transferForm').onsubmit = async (e) => {
       e.preventDefault();
       const fromId = document.getElementById('trFrom').value;
       const toId = document.getElementById('trTo').value;
@@ -899,14 +1018,14 @@
         time: 'Baru saja',
         note: document.getElementById('trNote').value.trim()
       });
-      saveState();
+      await saveState();
       closeModal('transferModal');
       renderAll();
       showToast(`Transfer ${formatRp(amount)} berhasil`);
     };
 
     // Forms: Wallet
-    document.getElementById('walletForm').onsubmit = (e) => {
+    document.getElementById('walletForm').onsubmit = async (e) => {
       e.preventDefault();
       const name = document.getElementById('wName').value.trim();
       document.getElementById('wNameErr').classList.toggle('show', !name);
@@ -929,22 +1048,23 @@
         state.wallets.push(payload);
         showToast('Dompet baru ditambahkan');
       }
-      saveState();
+      await saveState();
       closeModal('walletModal');
       renderAll();
     };
 
-    document.getElementById('wDeleteBtn').onclick = () => {
+    document.getElementById('wDeleteBtn').onclick = async () => {
       const id = document.getElementById('wId').value;
       state.wallets = state.wallets.filter(w => w.id !== id);
-      saveState();
+      await saveState();
       closeModal('walletModal');
       renderAll();
       showToast('Dompet dihapus');
     };
 
     // Data Management: Export / Import / Reset
-    document.getElementById('exportJsonBtn').onclick = () => {
+    document.getElementById('exportJsonBtn').onclick = async () => {
+      await openDatabase();
       try {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -960,16 +1080,16 @@
     };
 
     document.getElementById('importJsonBtn').onclick = () => document.getElementById('importJsonInput').click();
-    document.getElementById('importJsonInput').onchange = (e) => {
+    document.getElementById('importJsonInput').onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
           if (Array.isArray(parsed.wallets) && Array.isArray(parsed.transactions)) {
             state = { ...createSeedState(), ...parsed };
-            saveState();
+            await saveState();
             renderAll();
             showToast('Backup JSON berhasil diimpor');
           } else {
@@ -983,17 +1103,57 @@
     };
 
     document.getElementById('resetDataBtn').onclick = () => openModal('confirmResetModal');
-    document.getElementById('confirmResetYesBtn').onclick = () => {
-      state = createSeedState();
-      saveState();
+    document.getElementById('confirmResetYesBtn').onclick = async () => {
+      state = applyUIPreferences(createSeedState());
+      await saveState();
       closeModal('confirmResetModal');
       switchTab('home');
       showToast('Data dummy berhasil direset');
     };
 
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      const installButton = document.getElementById('pwaInstallBtn');
+      if (installButton) installButton.style.display = 'inline-flex';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const installButton = document.getElementById('pwaInstallBtn');
+      if (installButton) installButton.style.display = 'none';
+    });
+
+    document.getElementById('pwaInstallBtn').onclick = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('pwaInstallBtn').style.display = 'none';
+    };
+
+    async function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        await navigator.serviceWorker.register('./sw.js');
+      } catch (err) {
+        console.error('Gagal mendaftarkan Service Worker:', err);
+      }
+    }
+
     /* =========================================================================
        8. INITIALIZATION
     ========================================================================= */
-    document.addEventListener('DOMContentLoaded', () => {
-      switchTab(state.activeTab || 'home');
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initializeState();
+        await switchTab(state.activeTab || 'home');
+      } catch (err) {
+        console.error('Gagal memulai penyimpanan IndexedDB:', err);
+        state = applyUIPreferences(createSeedState());
+        renderAll();
+      }
+      registerServiceWorker();
     });
