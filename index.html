@@ -18,7 +18,7 @@
 
   <link rel="stylesheet" href="styles.css">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#3D4AF5">
+  <meta name="theme-color" content="#3D4AF5" id="themeColorMeta">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -149,14 +149,15 @@
             <h1 class="page-title">Dompet</h1>
             <p class="page-sub">Kelola seluruh rekening, e-wallet, dan uang tunai</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-secondary" id="walletsTransferBtn">
-              <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i><span>Transfer Antar Dompet</span>
-            </button>
-            <button class="btn btn-primary" id="addWalletBtn">
-              <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Tambah Dompet</span>
-            </button>
-          </div>
+        </div>
+
+        <div class="wallet-top-actions">
+          <button class="btn btn-primary" id="addWalletBtn" aria-label="Tambah Dompet">
+            <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Tambah</span>
+          </button>
+          <button class="btn btn-secondary" id="walletsTransferBtn" aria-label="Transfer Antar Dompet">
+            <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i><span>Transfer</span>
+          </button>
         </div>
 
         <div class="hero-card">
@@ -170,19 +171,28 @@
 
       <!-- 3. STATISTIK -->
       <section class="screen" id="screen-stats" aria-label="Statistik">
-        <div class="hero-card">
-          <div class="hero-top" style="margin-bottom: 8px;">
-            <div>
-              <h1 style="font-size:20px;font-weight:800;">Statistik Keuangan</h1>
-              <p style="font-size:12.5px;opacity:0.86;">Klik batang bulan untuk melihat detail laporan</p>
+        <div class="hero-card stats-hero-card">
+          <div class="stats-card-header">
+            <div class="stats-card-heading">
+              <h1>Statistik Keuangan</h1>
+              <p>Klik batang bulan untuk detail laporan</p>
             </div>
-            <select id="statsPeriodSelect" class="period-select" aria-label="Pilih periode statistik">
+            <div class="stats-period-toggle" role="group" aria-label="Periode statistik">
+              <button type="button" data-stats-period="6m" class="active" aria-pressed="true">6 Bln</button>
+              <button type="button" data-stats-period="year" aria-pressed="false">1 Thn</button>
+            </div>
+            <select id="statsPeriodSelect" class="stats-period-source" aria-label="Pilih periode statistik" tabindex="-1" aria-hidden="true">
               <option value="6m">6 Bulan Terakhir</option>
               <option value="year">Tahun Ini</option>
             </select>
           </div>
-          <div class="hero-chart-box">
+          <div class="stats-chart-stage" id="statsChartStage">
+            <div class="stats-active-tooltip" id="statsActiveTooltip" aria-live="polite"><span class="stats-tooltip-dot"></span><span id="statsActiveTooltipText">Des · Bersih Rp 0</span></div>
             <canvas id="monthlyBarChart"></canvas>
+          </div>
+          <div class="stats-chart-legend" aria-label="Legenda grafik">
+            <span><i class="stats-legend-dot stats-legend-income"></i>Pemasukan</span>
+            <span><i class="stats-legend-dot stats-legend-expense"></i>Pengeluaran</span>
           </div>
         </div>
 
@@ -193,8 +203,8 @@
             <div class="chart-head">
               <h2 class="section-title">Komposisi Kategori</h2>
               <div class="seg-group" role="tablist">
-                <button class="seg-btn active" data-donut-type="expense">Pengeluaran</button>
-                <button class="seg-btn" data-donut-type="income">Pemasukan</button>
+                <button class="seg-btn active" data-donut-type="expense"><i data-lucide="arrow-up-right"></i><span>Pengeluaran</span></button>
+                <button class="seg-btn" data-donut-type="income"><i data-lucide="arrow-down-left"></i><span>Pemasukan</span></button>
               </div>
             </div>
             <div class="donut-box">
@@ -236,153 +246,178 @@
           </button>
         </div>
 
-        <div class="search-wrap">
-          <i data-lucide="search"></i>
-          <input type="search" id="historySearch" class="input search-input" placeholder="Cari transaksi, kategori, atau catatan..." />
-        </div>
-
-        <div class="chips-row" id="historyTypeChips">
-          <button class="chip active" data-type="all">Semua</button>
-          <button class="chip" data-type="income">Pemasukan</button>
-          <button class="chip" data-type="expense">Pengeluaran</button>
-          <button class="chip" data-type="transfer">Transfer</button>
-        </div>
-
-        <div class="filter-grid">
-          <select id="historyCategoryFilter" class="select" aria-label="Filter kategori">
-            <option value="all">Semua Kategori</option>
-          </select>
-          <select id="historyWalletFilter" class="select" aria-label="Filter dompet">
-            <option value="all">Semua Dompet</option>
-          </select>
-          <button class="btn btn-secondary" id="historyResetFilterBtn">
-            <i data-lucide="rotate-ccw" style="width:16px;height:16px;"></i><span>Reset</span>
+        <div class="history-toolbar-row">
+          <div class="search-wrap">
+            <i data-lucide="search"></i>
+            <input type="search" id="historySearch" class="input search-input" placeholder="Cari transaksi, kategori, atau catatan..." />
+          </div>
+          <button type="button" id="openHistoryFilterBtn" aria-label="Filter transaksi" title="Filter transaksi">
+            <i data-lucide="sliders-horizontal"></i><span id="historyFilterDot" class="filter-active-dot" hidden></span>
           </button>
         </div>
 
-        <div class="summary-strip" id="historySummaryStrip"></div>
+        <div class="history-summary-strip" id="historySummaryStrip"></div>
 
         <div class="card" style="padding: 8px 10px;" id="historyListWrap"></div>
       </section>
 
+      <div class="modal-backdrop" id="historyFilterModal" role="dialog" aria-modal="true" aria-labelledby="historyFilterTitle">
+        <div class="modal-sheet history-filter-sheet">
+          <div class="modal-header">
+            <h2 class="modal-title" id="historyFilterTitle">Filter Transaksi</h2>
+            <button type="button" class="icon-btn" data-close="historyFilterModal" aria-label="Tutup filter"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+          </div>
+          <div class="history-filter-group">
+            <div class="form-label">Tipe transaksi</div>
+            <div class="chips-row" id="historyTypeChips">
+              <button type="button" class="chip active" data-type="all">Semua</button>
+              <button type="button" class="chip" data-type="income">Pemasukan</button>
+              <button type="button" class="chip" data-type="expense">Pengeluaran</button>
+              <button type="button" class="chip" data-type="transfer">Transfer</button>
+            </div>
+          </div>
+          <div class="history-filter-group">
+            <label class="form-label" for="historyCategoryFilter">Kategori</label>
+            <select id="historyCategoryFilter" class="select" aria-label="Filter kategori">
+              <option value="all">Semua Kategori</option>
+            </select>
+          </div>
+          <div class="history-filter-group">
+            <label class="form-label" for="historyWalletFilter">Dompet</label>
+            <select id="historyWalletFilter" class="select" aria-label="Filter dompet">
+              <option value="all">Semua Dompet</option>
+            </select>
+          </div>
+          <div class="modal-footer history-filter-footer">
+            <button type="button" class="btn btn-secondary" id="historyResetFilterBtn"><i data-lucide="rotate-ccw" style="width:16px;height:16px;"></i><span>Reset</span></button>
+            <button type="button" class="btn btn-primary" id="applyHistoryFilterBtn"><i data-lucide="check"></i><span>Terapkan</span></button>
+          </div>
+        </div>
+      </div>
+
       <!-- 5. PENGATURAN -->
       <section class="screen" id="screen-settings" aria-label="Pengaturan">
-        <div class="page-header">
+        <div class="page-header settings-page-header">
           <div>
             <h1 class="page-title">Pengaturan</h1>
-            <p class="page-sub">Tampilan dan data aplikasi</p>
+            <p class="page-sub">Tampilan, privasi, dan fitur aplikasi</p>
+          </div>
+          <button type="button" class="settings-profile-btn" id="openProfileModalBtn" aria-label="Ubah profil" title="Ubah profil"><i data-lucide="user-round"></i></button>
+        </div>
+
+        <div class="setting-row install-app-row" id="installAppSettingRow" hidden>
+          <div>
+            <div class="setting-title">Install Aplikasi</div>
+            <div class="setting-desc">Pasang Catat Cuan agar mudah dibuka dari perangkat</div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="pwaInstallBtn" hidden><i data-lucide="download"></i><span>Install App</span></button>
+        </div>
+
+        <section class="settings-section">
+          <h2 class="settings-section-title">Pengaturan Cepat</h2>
+          <div class="settings-quick-grid">
+            <div class="settings-quick-card">
+              <div class="settings-quick-top"><i data-lucide="moon"></i><label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-meta"><strong>Mode Gelap</strong><span id="settingsThemeStatus">Terang</span></div>
+            </div>
+            <div class="settings-quick-card">
+              <div class="settings-quick-top"><i data-lucide="eye-off"></i><label class="switch" aria-label="Toggle sembunyikan saldo"><input type="checkbox" id="settingsHideBalanceToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-meta"><strong>Privasi Saldo</strong><span id="settingsBalanceStatus">Tampil</span></div>
+            </div>
+            <div class="settings-quick-card">
+              <div class="settings-quick-top"><i data-lucide="timer"></i><label class="switch" aria-label="Toggle kunci otomatis"><input type="checkbox" id="autoLockToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-meta"><strong>Kunci Otomatis</strong><span id="autoLockStatus">Butuh PIN</span></div>
+            </div>
+            <div class="settings-quick-card">
+              <div class="settings-quick-top"><i data-lucide="lock"></i><label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-meta"><strong>Kunci PIN</strong><div class="settings-pin-status-row"><span id="settingsPinStatus">Nonaktif</span><button type="button" id="manageBiometricBtn" class="settings-biometric-btn" aria-label="Aktifkan biometrik" title="Aktifkan biometrik" hidden><i data-lucide="fingerprint"></i></button></div></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="accent-color-inline-card">
+          <div class="accent-left">
+            <i data-lucide="palette" aria-hidden="true"></i>
+            <div class="accent-text"><strong>Warna Aksen</strong><span id="currentAccentLabel">Indigo aktif</span></div>
+          </div>
+          <div class="accent-color-swatches" id="colorThemeGrid" aria-label="Pilih warna aksen">
+            <button type="button" class="accent-swatch active" data-theme="indigo" title="Indigo" aria-label="Pilih warna Indigo" aria-pressed="true"><i data-lucide="check"></i></button>
+            <button type="button" class="accent-swatch" data-theme="rose" title="Rose" aria-label="Tema Rose" aria-pressed="false"><i data-lucide="check"></i></button>
+            <button type="button" class="accent-swatch" data-theme="sunset" title="Sunset" aria-label="Pilih warna Sunset" aria-pressed="false"><i data-lucide="check"></i></button>
+            <button type="button" class="accent-swatch" data-theme="midnight" title="Midnight" aria-label="Pilih warna Midnight" aria-pressed="false"><i data-lucide="check"></i></button>
           </div>
         </div>
 
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">Mode Gelap</div>
-              <div class="setting-desc">Ubah tampilan ke palet gelap yang harmonis</div>
-            </div>
-            <label class="switch" aria-label="Toggle mode gelap">
-              <input type="checkbox" id="settingsThemeToggle" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">Sembunyikan Saldo Default</div>
-              <div class="setting-desc">Samarkan nominal Rupiah pada kartu saldo</div>
-            </div>
-            <label class="switch" aria-label="Toggle sembunyikan saldo">
-              <input type="checkbox" id="settingsHideBalanceToggle" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-title">Install Aplikasi</div>
-              <div class="setting-desc">Pasang Catat Cuan agar mudah dibuka dari perangkat</div>
-            </div>
-            <button type="button" class="btn btn-secondary" id="pwaInstallBtn" style="display:none;">Install App</button>
-          </div>
-          <div class="setting-name-edit">
-            <div class="setting-title">Nama Pengguna</div>
-            <div class="setting-desc">Ubah nama sapaan di Beranda</div>
-            <div class="setting-name-controls">
-              <input class="input" id="settingsUserName" type="text" maxlength="40" placeholder="Nama kamu" />
-              <button type="button" class="btn btn-secondary" id="saveUserNameBtn">Simpan</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="setting-title">Tema Warna Aplikasi</div>
-          <div class="setting-desc">Pilih warna aksen aplikasi</div>
-          <div class="theme-grid" id="colorThemeGrid">
-            <button type="button" class="theme-card active" data-select-color-theme="indigo" aria-label="Pilih tema Indigo Classic">
-              <div class="theme-swatch-row">
-                <div class="theme-swatches">
-                  <span class="swatch-pill" style="background:linear-gradient(135deg,#3D4AF5,#6B7FFE);"></span>
-                  <span class="swatch-dot" style="background:#E5E9FF;"></span>
-                </div>
-                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
+        <section class="settings-section">
+          <h2 class="settings-section-title">Manajemen Data &amp; Fitur</h2>
+          <div class="settings-management-list">
+            <button type="button" class="settings-management-row" id="openCategoriesModalBtn"><i data-lucide="tags"></i><span>Kelola Kategori Transaksi</span><i data-lucide="chevron-right"></i></button>
+            <button type="button" class="settings-management-row" id="openCycleModalBtn"><i data-lucide="calendar-days"></i><span>Siklus Keuangan Bulanan</span><i data-lucide="chevron-right"></i></button>
+            <div class="settings-management-row settings-backup-row">
+              <div class="settings-backup-header"><i data-lucide="database"></i><span>Backup Data</span></div>
+              <div class="settings-backup-actions">
+                <button type="button" class="btn btn-secondary" id="exportJsonBtn"><i data-lucide="download"></i><span>Export</span></button>
+                <button type="button" class="btn btn-secondary" id="importJsonBtn"><i data-lucide="upload"></i><span>Import</span></button>
+                <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
               </div>
-              <span class="theme-name">Indigo Classic</span>
-            </button>
-
-            <button type="button" class="theme-card" data-select-color-theme="emerald" aria-label="Pilih tema Emerald Cuan">
-              <div class="theme-swatch-row">
-                <div class="theme-swatches">
-                  <span class="swatch-pill" style="background:linear-gradient(135deg,#0B7A43,#10B981);"></span>
-                  <span class="swatch-dot" style="background:#E6F7ED;"></span>
-                </div>
-                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
-              </div>
-              <span class="theme-name">Emerald Cuan</span>
-            </button>
-
-            <button type="button" class="theme-card" data-select-color-theme="coral" aria-label="Pilih tema Sunset Coral">
-              <div class="theme-swatch-row">
-                <div class="theme-swatches">
-                  <span class="swatch-pill" style="background:linear-gradient(135deg,#C84126,#F97316);"></span>
-                  <span class="swatch-dot" style="background:#FFEBE5;"></span>
-                </div>
-                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
-              </div>
-              <span class="theme-name">Sunset Coral</span>
-            </button>
-
-            <button type="button" class="theme-card" data-select-color-theme="slate" aria-label="Pilih tema Midnight Slate">
-              <div class="theme-swatch-row">
-                <div class="theme-swatches">
-                  <span class="swatch-pill" style="background:linear-gradient(135deg,#0F172A,#334155);"></span>
-                  <span class="swatch-dot" style="background:#E0F2FE;"></span>
-                </div>
-                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
-              </div>
-              <span class="theme-name">Midnight Slate</span>
-            </button>
+            </div>
+            <button type="button" class="settings-management-row settings-delete-row" id="deleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Data Aplikasi</span><i data-lucide="chevron-right"></i></button>
           </div>
-        </div>
-
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="setting-title" style="margin-bottom: 12px;">Manajemen Data</div>
-          <div class="data-management-grid">
-            <button class="btn btn-secondary data-management-export" id="exportJsonBtn">
-              <i data-lucide="download" style="width:16px;height:16px;"></i><span>Export JSON</span>
-            </button>
-            <button class="btn btn-secondary data-management-import" id="importJsonBtn">
-              <i data-lucide="upload" style="width:16px;height:16px;"></i><span>Import JSON</span>
-            </button>
-            <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
-            <button class="btn btn-danger data-management-reset" id="resetDataBtn">
-              <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Reset Data Dummy</span>
-            </button>
-            <button class="btn btn-danger data-management-delete" id="deleteAllDataBtn">
-              <i data-lucide="circle-x" style="width:16px;height:16px;"></i><span>Hapus Semua Data</span>
-            </button>
-          </div>
-        </div>
+        </section>
 
       </section>
     </main>
+
+    <div class="modal-backdrop" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-sheet">
+        <div class="modal-header"><h2 class="modal-title" id="profileModalTitle">Profil Pengguna</h2><button type="button" class="icon-btn" data-close="profileModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+        <label class="form-label" for="settingsUserName">Nama Pengguna</label>
+        <div class="settings-profile-controls"><input class="input" id="settingsUserName" type="text" maxlength="40" placeholder="Nama kamu" /><button type="button" class="btn btn-primary" id="saveUserNameBtn"><i data-lucide="check"></i><span>Simpan</span></button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="categoriesModal" role="dialog" aria-modal="true" aria-labelledby="categoriesModalTitle">
+      <div class="modal-sheet">
+        <div class="modal-header"><h2 class="modal-title" id="categoriesModalTitle">Kategori Transaksi</h2><button type="button" class="icon-btn" data-close="categoriesModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+        <label class="form-label" for="categoryTypeSelect">Jenis transaksi</label>
+        <select class="select" id="categoryTypeSelect"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+        <div class="category-manage-list" id="categoryManageList"></div>
+        <div class="category-add-row"><input class="input" id="newCategoryInput" type="text" maxlength="40" placeholder="Nama kategori baru" /><button type="button" class="btn btn-primary" id="addCategoryBtn"><i data-lucide="plus"></i><span>Tambah</span></button></div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="categoriesModal"><i data-lucide="check"></i><span>Selesai</span></button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="cycleModal" role="dialog" aria-modal="true" aria-labelledby="cycleModalTitle">
+      <div class="modal-sheet">
+        <div class="modal-header"><h2 class="modal-title" id="cycleModalTitle">Siklus Keuangan</h2><button type="button" class="icon-btn" data-close="cycleModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+        <label class="form-label" for="cycleStartDaySelect">Tanggal mulai siklus setiap bulan</label>
+        <select class="select" id="cycleStartDaySelect"></select>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="cycleModal"><i data-lucide="x"></i><span>Batal</span></button><button type="button" class="btn btn-primary" id="saveCycleStartBtn"><i data-lucide="check"></i><span>Simpan</span></button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="pinSetupModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+      <div class="modal-sheet">
+        <div class="modal-header"><h2 class="modal-title" id="pinModalTitle">Atur PIN</h2><button type="button" class="icon-btn" data-close="pinSetupModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+        <form id="pinSetupForm" novalidate>
+          <div class="form-group"><label class="form-label" id="pinPrimaryLabel" for="pinPrimaryInput">PIN baru (6 digit)</label><input class="input tabular" id="pinPrimaryInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" /><div class="pin-setup-dots" aria-label="Indikator PIN baru"><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span></div></div>
+          <div class="form-group" id="pinConfirmGroup"><label class="form-label" for="pinConfirmInput">Konfirmasi PIN (6 digit)</label><input class="input tabular" id="pinConfirmInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" /></div>
+          <p class="form-error" id="pinModalError" role="alert"></p>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="pinSetupModal"><i data-lucide="x"></i><span>Batal</span></button><button type="submit" class="btn btn-primary"><i data-lucide="check"></i><span id="pinModalSubmitLabel">Simpan PIN</span></button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
+      <div class="modal-sheet">
+        <div class="modal-header"><h2 class="modal-title" id="forgotPinTitle">Lupa PIN?</h2><button type="button" class="icon-btn" data-close="forgotPinModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+        <p class="page-sub pin-forgot-copy">PIN disimpan hanya di perangkat ini. Kamu bisa menghapus PIN untuk membuka dashboard, atau melanjutkan ke konfirmasi reset seluruh data aplikasi.</p>
+        <div class="modal-footer pin-forgot-actions">
+          <button type="button" class="btn btn-secondary" id="resetPinOnlyBtn"><i data-lucide="unlock-keyhole"></i><span>Reset PIN saja</span></button>
+          <button type="button" class="btn btn-danger" id="resetDataFromPinBtn"><i data-lucide="trash-2"></i><span>Reset data aplikasi</span></button>
+        </div>
+      </div>
+    </div>
 
     <!-- ==================== MOBILE BOTTOM NAV ==================== -->
     <nav class="bottom-nav" aria-label="Navigasi utama">
@@ -426,7 +461,7 @@
             <h2>Dompet awal</h2>
             <p class="page-sub">Mulai dengan satu dompet, lalu tambah bila perlu.</p>
           </div>
-          <button type="button" class="setup-add-wallet" id="setupAddWalletBtn">+ Tambah</button>
+          <button type="button" class="setup-add-wallet" id="setupAddWalletBtn"><i data-lucide="plus"></i><span>Tambah</span></button>
         </div>
         <div class="setup-wallet-rows" id="setupWalletRows"></div>
 
@@ -438,7 +473,7 @@
         </div>
         <div class="setup-theme-options">
           <button type="button" class="setup-theme-option" data-setup-color-theme="indigo"><span class="setup-theme-dot indigo"></span>Indigo Classic</button>
-          <button type="button" class="setup-theme-option" data-setup-color-theme="emerald"><span class="setup-theme-dot emerald"></span>Emerald Cuan</button>
+          <button type="button" class="setup-theme-option" data-setup-color-theme="rose"><span class="setup-theme-dot rose"></span>Rose</button>
           <button type="button" class="setup-theme-option" data-setup-color-theme="coral"><span class="setup-theme-dot coral"></span>Sunset Coral</button>
           <button type="button" class="setup-theme-option" data-setup-color-theme="slate"><span class="setup-theme-dot slate"></span>Midnight Slate</button>
         </div>
@@ -447,10 +482,10 @@
           <span class="switch"><input type="checkbox" id="setupDarkModeToggle" /><span class="slider"></span></span>
         </label>
 
-        <button class="btn btn-primary setup-submit" type="submit">Mulai Catat Cuan</button>
+        <button class="btn btn-primary setup-submit" type="submit"><i data-lucide="arrow-right"></i><span>Mulai Catat Cuan</span></button>
       </form>
       <div class="setup-secondary-actions">
-        <button type="button" id="setupImportBtn">Import Backup JSON</button>
+        <button type="button" id="setupImportBtn"><i data-lucide="upload"></i><span>Import Backup JSON</span></button>
       </div>
     </section>
   </div>
@@ -465,8 +500,8 @@
       <form id="txForm" novalidate>
         <input type="hidden" id="txId" />
         <div class="type-tabs">
-          <button type="button" class="type-tab active expense" data-tx-type="expense">Pengeluaran</button>
-          <button type="button" class="type-tab income" data-tx-type="income">Pemasukan</button>
+          <button type="button" class="type-tab active expense" data-tx-type="expense"><i data-lucide="arrow-up-right"></i><span>Pengeluaran</span></button>
+          <button type="button" class="type-tab income" data-tx-type="income"><i data-lucide="arrow-down-left"></i><span>Pemasukan</span></button>
         </div>
 
         <div class="form-group">
@@ -506,7 +541,7 @@
           <button type="button" class="btn btn-danger" id="txDeleteBtn" style="display:none;">
             <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Hapus</span>
           </button>
-          <button type="submit" class="btn btn-primary">Simpan</button>
+          <button type="submit" class="btn btn-primary"><i data-lucide="check"></i><span>Simpan</span></button>
         </div>
       </form>
     </div>
@@ -540,9 +575,9 @@
           <input type="text" id="trNote" class="input" placeholder="Misal: Top Up GoPay mingguan" />
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-danger" id="trDeleteBtn" style="display:none;">Hapus</button>
-          <button type="button" class="btn btn-secondary" data-close="transferModal">Batal</button>
-          <button type="submit" class="btn btn-primary" id="trSubmitBtn">Kirim Transfer</button>
+          <button type="button" class="btn btn-danger" id="trDeleteBtn" style="display:none;"><i data-lucide="trash-2"></i><span>Hapus</span></button>
+          <button type="button" class="btn btn-secondary" data-close="transferModal"><i data-lucide="x"></i><span>Batal</span></button>
+          <button type="submit" class="btn btn-primary" id="trSubmitBtn"><i data-lucide="arrow-left-right"></i><span id="trSubmitLabel">Kirim Transfer</span></button>
         </div>
       </form>
     </div>
@@ -582,26 +617,9 @@
           <button type="button" class="btn btn-danger" id="wDeleteBtn" style="display:none;">
             <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Hapus</span>
           </button>
-          <button type="submit" class="btn btn-primary">Simpan Dompet</button>
+          <button type="submit" class="btn btn-primary"><i data-lucide="check"></i><span>Simpan Dompet</span></button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL: KONFIRMASI RESET ==================== -->
-  <div class="modal-backdrop" id="confirmResetModal" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h2 class="modal-title">Reset Data Dummy?</h2>
-        <button class="icon-btn" data-close="confirmResetModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
-      </div>
-      <p style="font-size:14px;color:var(--text-muted);">
-        Seluruh transaksi dan dompet yang telah diubah akan dikembalikan ke data dummy awal.
-      </p>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-close="confirmResetModal">Batal</button>
-        <button type="button" class="btn btn-danger" id="confirmResetYesBtn">Ya, Reset</button>
-      </div>
     </div>
   </div>
 
@@ -614,8 +632,8 @@
       </div>
       <p style="font-size:14px;color:var(--text-muted);">Semua dompet, transaksi, dan nama pengguna akan dihapus. Setup Awal akan muncul kembali.</p>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal">Batal</button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn">Hapus Semua</button>
+        <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal"><i data-lucide="x"></i><span>Batal</span></button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Semua</span></button>
       </div>
     </div>
   </div>
@@ -638,13 +656,33 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-close="notifModal">Mengerti</button>
+        <button type="button" class="btn btn-primary" data-close="notifModal"><i data-lucide="check"></i><span>Mengerti</span></button>
       </div>
     </div>
   </div>
 
   <!-- Toast Container -->
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <div class="pin-lock-overlay" id="pinLockOverlay" hidden>
+    <section class="pin-lock-card" aria-labelledby="pinLockTitle">
+      <div class="pin-lock-logo"><img src="icons/icon-192.png" alt="" /></div>
+      <p class="pin-lock-brand">Catat Cuan</p>
+      <h1 id="pinLockTitle">Masukkan PIN</h1>
+      <p class="page-sub" id="pinLockSubtitle">Masukkan 6 digit PIN kamu</p>
+      <div class="pin-lock-indicators" id="pinLockDots" aria-label="PIN 6 digit">
+        <span data-pin-dot></span><span data-pin-dot></span><span data-pin-dot></span><span data-pin-dot></span><span data-pin-dot></span><span data-pin-dot></span>
+      </div>
+      <p class="pin-lock-error" id="pinLockError" role="alert" hidden></p>
+      <div class="pin-keypad" aria-label="Keypad PIN">
+        <button type="button" class="pin-key" data-pin-digit="1">1</button><button type="button" class="pin-key" data-pin-digit="2">2</button><button type="button" class="pin-key" data-pin-digit="3">3</button>
+        <button type="button" class="pin-key" data-pin-digit="4">4</button><button type="button" class="pin-key" data-pin-digit="5">5</button><button type="button" class="pin-key" data-pin-digit="6">6</button>
+        <button type="button" class="pin-key" data-pin-digit="7">7</button><button type="button" class="pin-key" data-pin-digit="8">8</button><button type="button" class="pin-key" data-pin-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-icon" id="pinBiometricBtn" aria-label="Buka dengan biometrik" title="Buka dengan biometrik" hidden><i data-lucide="fingerprint"></i></button><button type="button" class="pin-key" data-pin-digit="0">0</button><button type="button" class="pin-key pin-key-icon" id="pinBackspaceBtn" aria-label="Hapus satu digit"><i data-lucide="delete"></i></button>
+      </div>
+      <button type="button" class="pin-forgot-link" id="forgotPinBtn">Lupa PIN?</button>
+    </section>
+  </div>
 
   <script src="app.js" defer></script>
 </body>

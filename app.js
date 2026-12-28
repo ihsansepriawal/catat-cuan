@@ -7,28 +7,74 @@
     const SETUP_COMPLETED_KEY = 'setupCompleted';
     const DB_NAME = 'catat_cuan_db';
     const DB_VERSION = 1;
+    const PIN_LENGTH = 6;
 
     const CATEGORIES = {
       income: ['Gaji Bulanan', 'Freelance', 'Bonus', 'Investasi', 'Lainnya'],
       expense: ['Makan & Minum', 'Transportasi', 'Tagihan Listrik & WiFi', 'Belanja Bulanan', 'Langganan Digital', 'Tabungan', 'Top Up e-Wallet', 'Lainnya']
     };
+    const DEFAULT_CATEGORIES = { income: [...CATEGORIES.income], expense: [...CATEGORIES.expense] };
+
+    function createDefaultSettings() {
+      return {
+        cycleStartDay: 1,
+        pinEnabled: false,
+        pinHash: '',
+        pinLength: 0,
+        autoLockEnabled: true,
+        biometricEnabled: false,
+        biometricCredentialId: '',
+        categories: { income: [...DEFAULT_CATEGORIES.income], expense: [...DEFAULT_CATEGORIES.expense] }
+      };
+    }
+
+    function normalizeStateSettings(nextState) {
+      const defaults = createDefaultSettings();
+      const saved = nextState.settings || {};
+      const categories = saved.categories || {};
+      nextState.colorTheme = migrateAccentTheme(nextState.colorTheme);
+      if (saved.theme === 'emerald') nextState.colorTheme = 'rose';
+      const pinEnabled = saved.pinEnabled === true && !!saved.pinHash;
+      nextState.settings = {
+        ...defaults,
+        cycleStartDay: Math.min(28, Math.max(1, Number(saved.cycleStartDay) || 1)),
+        pinEnabled,
+        pinHash: typeof saved.pinHash === 'string' ? saved.pinHash : '',
+        pinLength: saved.pinHash ? PIN_LENGTH : 0,
+        autoLockEnabled: saved.autoLockEnabled === undefined ? pinEnabled : saved.autoLockEnabled === true && pinEnabled,
+        biometricCredentialId: typeof saved.biometricCredentialId === 'string' ? saved.biometricCredentialId : '',
+        biometricEnabled: saved.biometricEnabled === true && typeof saved.biometricCredentialId === 'string' && !!saved.biometricCredentialId,
+        categories: {
+          income: Array.isArray(categories.income) ? categories.income : defaults.categories.income,
+          expense: Array.isArray(categories.expense) ? categories.expense : defaults.categories.expense
+        }
+      };
+      CATEGORIES.income = nextState.settings.categories.income;
+      CATEGORIES.expense = nextState.settings.categories.expense;
+      return nextState;
+    }
 
     const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-    const CAT_COLORS = ['#3D4AF5', '#EF6C35', '#16A34A', '#F59E0B', '#7C3AED', '#06B6D4', '#EC4899', '#64748B'];
-
     const THEME_LABELS = {
       indigo: 'Indigo Classic',
-      emerald: 'Emerald Cuan',
+      rose: 'Rose',
       coral: 'Sunset Coral',
       slate: 'Midnight Slate'
     };
+    const ACCENT_SWATCH_THEMES = { indigo: 'indigo', rose: 'rose', sunset: 'coral', midnight: 'slate' };
+    const ACCENT_SHORT_LABELS = { indigo: 'Indigo', rose: 'Rose', coral: 'Sunset', slate: 'Midnight' };
+
+    function migrateAccentTheme(theme) {
+      return theme === 'emerald' ? 'rose' : theme;
+    }
 
     function createSeedState() {
       return {
         theme: 'light',
         colorTheme: 'indigo',
         hideBalance: false,
+        settings: createDefaultSettings(),
         activeTab: 'home',
         selectedMonth: '2026-12',
         wallets: [
@@ -87,9 +133,18 @@
     ========================================================================= */
     let state = createSeedState();
     let dbPromise = null;
+    let pendingTabEntrance = null;
+    let lastRenderedTab = null;
+    let balanceCountUpGeneration = 0;
+    const balanceRefreshAnimations = new WeakMap();
     let donutType = 'expense';
     let txModalType = 'expense';
     let historyType = 'all';
+    let pinFlow = 'setup';
+    let pinBuffer = '';
+    let pinErrorTimer = null;
+    let pinVerifyInFlight = false;
+    let biometricPlatformAvailable = false;
     let barChartInst = null;
     let donutChartInst = null;
     let trendChartInst = null;
@@ -142,7 +197,8 @@
     function applyUIPreferences(nextState) {
       const preferences = getUIPreferences();
       if (preferences.theme === 'light' || preferences.theme === 'dark') nextState.theme = preferences.theme;
-      if (THEME_LABELS[preferences.colorTheme]) nextState.colorTheme = preferences.colorTheme;
+      const preferredColorTheme = migrateAccentTheme(preferences.colorTheme);
+      if (THEME_LABELS[preferredColorTheme]) nextState.colorTheme = preferredColorTheme;
       if (typeof preferences.hideBalance === 'boolean') nextState.hideBalance = preferences.hideBalance;
       return nextState;
     }
@@ -213,8 +269,8 @@
         const migratedDataExists = !!legacy && (legacy.wallets.length > 0 || legacy.transactions.length > 0);
         state = legacy
           ? { ...seed, ...legacy, userName: localProfileName || legacy.userName || '', setupCompleted: localSetupCompleted || migratedDataExists }
-          : { ...createBlankState(), userName: localProfileName, setupCompleted: localSetupCompleted };
-        state = applyUIPreferences(state);
+          : { ...seed, userName: localProfileName, setupCompleted: true };
+        state = applyUIPreferences(normalizeStateSettings(state));
         if (legacy && !localStorage.getItem(UI_PREFERENCES_KEY)) {
           try {
             localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify({
@@ -228,14 +284,14 @@
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
       } else {
         const storedDataExists = stored.wallets.length > 0 || stored.transactions.length > 0;
-        state = applyUIPreferences({
+        state = applyUIPreferences(normalizeStateSettings({
           ...seed,
           ...(stored.appState || {}),
           wallets: stored.wallets,
           transactions: stored.transactions,
           userName: localProfileName || stored.appState?.userName || '',
           setupCompleted: stored.setupCompleted || localSetupCompleted || storedDataExists
-        });
+        }));
       }
       if (state.setupCompleted) localStorage.setItem(SETUP_COMPLETED_KEY, 'true');
       else localStorage.removeItem(SETUP_COMPLETED_KEY);
@@ -281,14 +337,15 @@
           <span>Saldo awal</span>
           <input class="input" type="text" inputmode="numeric" data-setup-wallet-balance value="Rp ${Number(amount || 0).toLocaleString('id-ID')}">
         </label>
-        ${removable ? '<button type="button" class="setup-remove-wallet" data-remove-setup-wallet aria-label="Hapus dompet">Hapus dompet</button>' : ''}
+        ${removable ? '<button type="button" class="setup-remove-wallet" data-remove-setup-wallet aria-label="Hapus dompet"><i data-lucide="trash-2"></i><span>Hapus dompet</span></button>' : ''}
       `;
       document.getElementById('setupWalletRows').appendChild(row);
+      if (window.lucide) lucide.createIcons({ root: row });
       return row;
     }
 
     function finishSetup(nextState) {
-      state = nextState;
+      state = normalizeStateSettings(nextState);
       state.setupCompleted = true;
       return saveState().then((saved) => {
         if (!saved) return false;
@@ -394,9 +451,29 @@
       setTimeout(() => el.remove(), 2600);
     }
 
+    function triggerHaptic(duration = 10) {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(duration);
+      } catch (err) {}
+    }
+
     /* =========================================================================
        4. THEME & NAVIGATION
     ========================================================================= */
+    function syncThemeColor() {
+      const meta = document.getElementById('themeColorMeta');
+      if (!meta) return;
+      const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      if (background) meta.content = background;
+    }
+
+    function getChartCategoryColors() {
+      const css = getComputedStyle(document.documentElement);
+      return ['--chart-primary', '--accent', '--accent-light', '--chart-secondary', '--success', '--warning', '--danger', '--accent-2']
+        .map(name => css.getPropertyValue(name).trim())
+        .filter(Boolean);
+    }
+
     function applyTheme() {
       document.documentElement.setAttribute('data-theme', state.theme);
       const activeColorTheme = THEME_LABELS[state.colorTheme] ? state.colorTheme : 'indigo';
@@ -409,14 +486,22 @@
         const el = document.getElementById(id);
         if (el) el.setAttribute('data-lucide', iconName);
       });
-      document.querySelectorAll('[data-select-color-theme]').forEach(card => {
-        card.classList.toggle('active', card.dataset.selectColorTheme === activeColorTheme);
+      document.querySelectorAll('.accent-swatch').forEach(button => {
+        const active = ACCENT_SWATCH_THEMES[button.dataset.theme] === activeColorTheme;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
       });
+      const accentLabel = document.getElementById('currentAccentLabel');
+      if (accentLabel) accentLabel.textContent = `${ACCENT_SHORT_LABELS[activeColorTheme]} aktif`;
+      syncThemeColor();
     }
 
     async function switchTab(tab) {
       state.activeTab = tab;
       await saveState();
+      balanceCountUpGeneration++;
+      pendingTabEntrance = lastRenderedTab === tab ? null : tab;
+      lastRenderedTab = tab;
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(`screen-${tab}`).classList.add('active');
       document.querySelectorAll('[data-nav]').forEach(btn => {
@@ -424,6 +509,7 @@
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       renderAll();
+      pendingTabEntrance = null;
     }
 
     /* =========================================================================
@@ -431,7 +517,7 @@
     ========================================================================= */
     function buildTxRowHTML(tx) {
       const sign = tx.type === 'income' ? '+ ' : (tx.type === 'expense' ? '- ' : '');
-      const amountText = state.hideBalance ? 'Rp •••••' : `${sign}${formatRp(tx.amount)}`;
+      const amountText = state.hideBalance ? displayRp(tx.amount) : `${sign}${displayRp(tx.amount)}`;
       const walletText = tx.type === 'transfer'
         ? `${getWalletName(tx.walletId)} → ${getWalletName(tx.toWalletId)}`
         : getWalletName(tx.walletId);
@@ -455,7 +541,10 @@
     function renderHome() {
       const name = state.userName || 'Teman Cuan';
       document.getElementById('userGreeting').textContent = name;
-      document.getElementById('homeTotalBalance').textContent = displayRp(getTotalBalance());
+      const totalBalance = getTotalBalance();
+      const homeBalance = document.getElementById('homeTotalBalance');
+      homeBalance.textContent = displayRp(totalBalance);
+      if (pendingTabEntrance === 'home') animateBalanceCount(homeBalance, totalBalance);
       document.getElementById('homeWalletMeta').textContent = `${state.wallets.length} dompet aktif`;
       const now = new Date();
       const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -464,42 +553,93 @@
       const monthlyExpense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const cashFlowRate = monthlyIncome > 0 ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100) : 0;
       const trendBadge = document.getElementById('homeTrendBadge');
-      trendBadge.querySelector('span').textContent = `${cashFlowRate}% bulan ini`;
+      trendBadge.querySelector('span').textContent = state.hideBalance ? '•••% bulan ini' : `${cashFlowRate}% bulan ini`;
       trendBadge.querySelector('i').setAttribute('data-lucide', cashFlowRate >= 0 ? 'trending-up' : 'trending-down');
-      trendBadge.setAttribute('aria-label', `Arus kas bulan ini ${cashFlowRate}% dari pemasukan`);
+      trendBadge.setAttribute('aria-label', state.hideBalance ? 'Arus kas bulan ini disembunyikan' : `Arus kas bulan ini ${cashFlowRate}% dari pemasukan`);
       document.getElementById('toggleBalanceIcon').setAttribute('data-lucide', state.hideBalance ? 'eye-off' : 'eye');
+      document.getElementById('toggleBalanceBtn').setAttribute('aria-label', state.hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo');
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
       const list = document.getElementById('homeRecentList');
       list.innerHTML = recent.length
         ? recent.map(buildTxRowHTML).join('')
-        : `<div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><p class="page-sub" style="margin-bottom:12px;">Belum ada transaksi. Catat yang pertama untuk mulai melihat arus kasmu.</p><button class="btn btn-primary" data-empty-add>Catat Transaksi Pertama</button></div>`;
+        : `<div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><p class="page-sub" style="margin-bottom:12px;">Belum ada transaksi. Catat yang pertama untuk mulai melihat arus kasmu.</p><button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>Catat Transaksi Pertama</span></button></div>`;
+      if (pendingTabEntrance === 'home') staggerEntrance(list.querySelectorAll('.tx-row'));
     }
 
     function renderWallets() {
-      document.getElementById('walletsTotalNet').textContent = displayRp(getTotalBalance());
+      const totalBalance = getTotalBalance();
+      const walletsBalance = document.getElementById('walletsTotalNet');
+      walletsBalance.textContent = displayRp(totalBalance);
+      if (pendingTabEntrance === 'wallets') animateBalanceCount(walletsBalance, totalBalance);
       document.getElementById('walletsCountMeta').textContent = `${state.wallets.length} dompet aktif`;
       const iconMap = { Bank: 'landmark', 'E-Wallet': 'smartphone', Tunai: 'banknote' };
-      document.getElementById('walletGrid').innerHTML = state.wallets.map(w => `
-        <div class="wallet-card">
-          <div class="wallet-head">
-            <div class="wallet-icon"><i data-lucide="${iconMap[w.type] || 'wallet'}" style="width:22px;height:22px;"></i></div>
-            <div>
+      document.getElementById('walletGrid').innerHTML = state.wallets.map(w => {
+        const balance = getWalletBalance(w.id);
+        return `
+          <div class="wallet-row">
+            <div class="wallet-icon"><i data-lucide="${iconMap[w.type] || 'wallet'}" style="width:20px;height:20px;"></i></div>
+            <div class="wallet-row-main">
               <div class="wallet-name">${escapeHtml(w.name)}</div>
               <div class="wallet-sub">${escapeHtml(w.type)} | ${escapeHtml(w.account || 'Akun aktif')}</div>
+              <div class="wallet-bal tabular${balance < 0 ? ' negative' : ''}">${displayRp(balance)}</div>
+            </div>
+            <div class="wallet-btns">
+              <button type="button" class="wallet-icon-btn" data-edit-wallet="${escapeHtml(w.id)}" title="Edit dompet" aria-label="Edit dompet">
+                <i data-lucide="pencil" style="width:16px;height:16px;"></i>
+              </button>
+              <button type="button" class="wallet-icon-btn" data-quick-transfer="${escapeHtml(w.id)}" title="Transfer dari dompet" aria-label="Transfer dari dompet">
+                <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i>
+              </button>
             </div>
           </div>
-          <div class="wallet-bal tabular">${displayRp(getWalletBalance(w.id))}</div>
-          <div class="wallet-btns">
-            <button class="btn btn-secondary" data-edit-wallet="${escapeHtml(w.id)}">
-              <i data-lucide="pencil" style="width:14px;height:14px;"></i><span>Edit</span>
-            </button>
-            <button class="btn btn-secondary" data-quick-transfer="${escapeHtml(w.id)}">
-              <i data-lucide="arrow-left-right" style="width:14px;height:14px;"></i><span>Transfer</span>
-            </button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+      if (pendingTabEntrance === 'wallets') staggerEntrance(document.querySelectorAll('#walletGrid .wallet-row'));
+    }
+
+    function animateBalanceCount(element, target) {
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (state.hideBalance || reducedMotion) {
+        element.textContent = displayRp(target);
+        return;
+      }
+      const generation = ++balanceCountUpGeneration;
+      const startTime = performance.now();
+      const duration = 350;
+      const tick = (now) => {
+        if (generation !== balanceCountUpGeneration || state.hideBalance) return;
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        element.textContent = formatRp(target * eased);
+        if (progress < 1) requestAnimationFrame(tick);
+        else element.textContent = formatRp(target);
+      };
+      element.textContent = formatRp(0);
+      requestAnimationFrame(tick);
+    }
+
+    function staggerEntrance(items) {
+      Array.from(items).slice(0, 6).forEach((item, index) => {
+        item.classList.add('micro-enter');
+        item.style.animationDelay = `${index * 30}ms`;
+      });
+    }
+
+    function animateBalanceRefresh() {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      document.querySelectorAll('.balance-amount, .wallet-bal, .tx-amount, .kpi-val, #donutCenterVal, .history-summary-in, .history-summary-out, #homeTrendBadge').forEach((element) => {
+        balanceRefreshAnimations.get(element)?.cancel();
+        if (typeof element.animate === 'function') {
+          const animation = element.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 150, easing: 'ease' });
+          balanceRefreshAnimations.set(element, animation);
+          animation.onfinish = () => balanceRefreshAnimations.delete(element);
+        } else {
+          element.classList.remove('balance-refresh');
+          requestAnimationFrame(() => element.classList.add('balance-refresh'));
+          window.setTimeout(() => element.classList.remove('balance-refresh'), 180);
+        }
+      });
     }
 
     function renderStats() {
@@ -526,6 +666,14 @@
       let selectedMonth = monthlyTotals.find(month => month.key === state.selectedMonth);
       if (!selectedMonth) selectedMonth = monthlyTotals[monthlyTotals.length - 1];
       state.selectedMonth = selectedMonth.key;
+      document.querySelectorAll('[data-stats-period]').forEach((button) => {
+        const active = button.dataset.statsPeriod === period;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      document.getElementById('statsActiveTooltipText').textContent = state.hideBalance
+        ? `${selectedMonth.label} · Bersih Rp ••••••`
+        : `${selectedMonth.label} · Bersih ${selectedMonth.net >= 0 ? '+' : ''}${formatRp(selectedMonth.net)}`;
       const activeTxs = period === 'year'
         ? state.transactions.filter(tx => tx.date.startsWith(`${activeYear}-`))
         : state.transactions.filter(tx => tx.date.startsWith(selectedMonth.key));
@@ -560,20 +708,21 @@
         catMap[tx.category] = (catMap[tx.category] || 0) + Number(tx.amount);
       });
       const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      const categoryColors = getChartCategoryColors();
       const topEl = document.getElementById('topCategoriesList');
       if (!catEntries.length) {
         topEl.innerHTML = state.transactions.length
           ? `<div class="empty-state" style="padding:20px;"><p class="page-sub">Belum ada pengeluaran pada ${escapeHtml(periodLabel)}.</p></div>`
-          : `<div class="empty-state" style="padding:20px;"><p class="page-sub" style="margin-bottom:12px;">Statistik akan muncul setelah kamu mencatat transaksi.</p><button class="btn btn-primary" data-empty-add>Catat Transaksi Pertama</button></div>`;
+          : `<div class="empty-state" style="padding:20px;"><p class="page-sub" style="margin-bottom:12px;">Statistik akan muncul setelah kamu mencatat transaksi.</p><button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>Catat Transaksi Pertama</span></button></div>`;
       } else {
         topEl.innerHTML = catEntries.map(([category, value], index) => {
           const pct = totals.exp > 0 ? Math.round((value / totals.exp) * 100) : 0;
-          const color = CAT_COLORS[index % CAT_COLORS.length];
+          const color = categoryColors[index % categoryColors.length];
           return `
             <button class="cat-bar-item" data-jump-category="${escapeHtml(category)}">
               <div class="cat-bar-top">
                 <span style="display:flex;align-items:center;"><span class="dot" style="background:${color};"></span>${escapeHtml(category)}</span>
-                <span class="tabular">${displayRp(value)} (${pct}%)</span>
+                <span class="tabular">${displayRp(value)} (${pct}%) <i data-lucide="arrow-right" style="width:14px;height:14px;vertical-align:middle;"></i></span>
               </div>
               <div class="progress-track">
                 <div class="progress-fill" style="width:${pct}%;background:${color};"></div>
@@ -584,18 +733,21 @@
       }
 
       if (window.Chart) renderCharts(monthlyTotals, activeTxs);
+      if (window.lucide) lucide.createIcons();
     }
 
     function renderCharts(monthlyTotals, activeTxs) {
-      const isDark = state.theme === 'dark';
       const css = getComputedStyle(document.documentElement);
-      const barIncome = css.getPropertyValue('--bar-income').trim();
-      const barExpense = css.getPropertyValue('--bar-expense').trim();
+      const barIncomeActive = css.getPropertyValue('--accent').trim();
+      const barExpenseActive = css.getPropertyValue('--chart-expense-active').trim();
+      const chartMuted = css.getPropertyValue('--chart-muted').trim();
+      const chartAreaFill = css.getPropertyValue('--chart-area-fill').trim();
       const accent = css.getPropertyValue('--accent').trim();
       const success = css.getPropertyValue('--success').trim();
       const textMuted = css.getPropertyValue('--text-muted').trim();
       const borderCol = css.getPropertyValue('--border').trim();
       const surfaceCol = css.getPropertyValue('--surface').trim();
+      const categoryColors = getChartCategoryColors();
 
       // 1. Grouped Bar Chart (Hero)
       const barCanvas = document.getElementById('monthlyBarChart');
@@ -608,22 +760,23 @@
             {
               label: 'Pemasukan',
               data: monthlyTotals.map(m => m.inc),
-              backgroundColor: monthlyTotals.map(m => m.key === state.selectedMonth ? barIncome : 'rgba(255,255,255,0.45)'),
+              backgroundColor: monthlyTotals.map(m => m.key === state.selectedMonth ? barIncomeActive : chartMuted),
               borderRadius: 8,
-              maxBarThickness: 18
+              maxBarThickness: monthlyTotals.length > 6 ? 10 : 18
             },
             {
               label: 'Pengeluaran',
               data: monthlyTotals.map(m => m.exp),
-              backgroundColor: monthlyTotals.map(m => m.key === state.selectedMonth ? '#FFFFFF' : 'rgba(255,255,255,0.28)'),
+              backgroundColor: monthlyTotals.map(m => m.key === state.selectedMonth ? barExpenseActive : chartMuted),
               borderRadius: 8,
-              maxBarThickness: 18
+              maxBarThickness: monthlyTotals.length > 6 ? 10 : 18
             }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          onResize: (chart) => window.requestAnimationFrame(() => positionStatsActiveTooltip(chart, monthlyTotals)),
           onClick: async (evt, els) => {
             if (els.length > 0) {
               const idx = els[0].index;
@@ -633,31 +786,27 @@
               if (window.lucide) lucide.createIcons();
             }
           },
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { color: '#FFFFFF', usePointStyle: true, boxWidth: 8, font: { family: 'Plus Jakarta Sans', size: 11.5, weight: '600' } }
-            },
-            tooltip: {
-              callbacks: { label: ctx => ` ${ctx.dataset.label}: ${formatRp(ctx.raw)}` }
-            }
-          },
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: '#FFFFFF', font: { family: 'Plus Jakarta Sans', size: 12, weight: '700' } }
+              ticks: { color: textMuted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { family: 'Plus Jakarta Sans', size: 10.5, weight: '600' } }
             },
             y: {
-              grid: { color: 'rgba(255,255,255,0.12)' },
+              beginAtZero: true,
+              grid: { color: borderCol, borderDash: [3, 4], drawTicks: false },
               ticks: {
-                color: 'rgba(255,255,255,0.8)',
-                font: { family: 'Plus Jakarta Sans', size: 10.5 },
-                callback: v => v >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb'
+                color: textMuted,
+                maxTicksLimit: 3,
+                maxRotation: 0,
+                font: { family: 'Plus Jakarta Sans', size: 10 },
+                callback: v => state.hideBalance ? '•••' : (v >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
           }
         }
       });
+      positionStatsActiveTooltip(barChartInst, monthlyTotals);
 
       // 2. Donut Chart Komposisi Kategori
       const catMap = {};
@@ -678,7 +827,7 @@
           labels: entries.length ? entries.map(([k]) => k) : ['Kosong'],
           datasets: [{
             data: entries.length ? entries.map(([, v]) => v) : [1],
-            backgroundColor: entries.length ? entries.map((_, i) => CAT_COLORS[i % CAT_COLORS.length]) : [borderCol],
+            backgroundColor: entries.length ? entries.map((_, i) => categoryColors[i % categoryColors.length]) : [borderCol],
             borderColor: surfaceCol,
             borderWidth: 3
           }]
@@ -692,7 +841,7 @@
             tooltip: {
               enabled: entries.length > 0,
               callbacks: {
-                label: ctx => ` ${ctx.label}: ${formatRp(ctx.raw)} (${total > 0 ? Math.round((ctx.raw / total) * 100) : 0}%)`
+                label: ctx => ` ${ctx.label}: ${displayRp(ctx.raw)} (${total > 0 ? Math.round((ctx.raw / total) * 100) : 0}%)`
               }
             }
           }
@@ -703,7 +852,7 @@
       leg.innerHTML = entries.length
         ? entries.slice(0, 5).map(([k, v], i) => `
           <div class="donut-legend-row">
-            <span style="display:flex;align-items:center;"><span class="dot" style="background:${CAT_COLORS[i % CAT_COLORS.length]};"></span>${escapeHtml(k)}</span>
+            <span style="display:flex;align-items:center;"><span class="dot" style="background:${categoryColors[i % categoryColors.length]};"></span>${escapeHtml(k)}</span>
             <span class="tabular">${displayRp(v)} <span style="color:var(--text-muted);font-weight:500;">(${Math.round((v / total) * 100)}%)</span></span>
           </div>
         `).join('')
@@ -731,7 +880,7 @@
               label: 'Tren Saldo',
               data: saldoPoints,
               borderColor: accent,
-              backgroundColor: isDark ? 'rgba(93,107,255,0.18)' : 'rgba(61,74,245,0.12)',
+              backgroundColor: chartAreaFill,
               fill: true,
               tension: 0.35,
               borderWidth: 2.5,
@@ -761,7 +910,7 @@
               labels: { color: textMuted, usePointStyle: true, boxWidth: 8, font: { family: 'Plus Jakarta Sans', size: 11.5, weight: '600' } }
             },
             tooltip: {
-              callbacks: { label: ctx => ` ${ctx.dataset.label}: ${formatRp(ctx.raw)}` }
+              callbacks: { label: ctx => ` ${ctx.dataset.label}: ${displayRp(ctx.raw)}` }
             }
           },
           scales: {
@@ -774,12 +923,30 @@
               ticks: {
                 color: textMuted,
                 font: { family: 'Plus Jakarta Sans', size: 10.5 },
-                callback: v => Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb'
+                callback: v => state.hideBalance ? '•••' : (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
           }
         }
       });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function positionStatsActiveTooltip(chart, monthlyTotals) {
+      if (!chart?.scales?.x || !chart?.scales?.y) return;
+      const selectedIndex = monthlyTotals.findIndex(month => month.key === state.selectedMonth);
+      const selectedMonth = monthlyTotals[selectedIndex];
+      const stage = document.getElementById('statsChartStage');
+      const tooltip = document.getElementById('statsActiveTooltip');
+      if (!selectedMonth || !stage || !tooltip) return;
+      const width = stage.clientWidth;
+      const tooltipHalf = tooltip.offsetWidth / 2;
+      const rawX = chart.scales.x.getPixelForTick(selectedIndex);
+      const x = Math.max(tooltipHalf + 4, Math.min(width - tooltipHalf - 4, rawX));
+      const value = Math.max(selectedMonth.inc, selectedMonth.exp);
+      const barTop = chart.scales.y.getPixelForValue(value);
+      tooltip.style.left = `${x}px`;
+      tooltip.style.top = `${Math.max(24, barTop - 8)}px`;
     }
 
     function renderHistory() {
@@ -794,6 +961,9 @@
       const curW = wSel.value;
       wSel.innerHTML = `<option value="all">Semua Dompet</option>` + state.wallets.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.name)}</option>`).join('');
       wSel.value = [...wSel.options].some(o => o.value === curW) ? curW : 'all';
+
+      const hasActiveFilter = historyType !== 'all' || catSel.value !== 'all' || wSel.value !== 'all';
+      document.getElementById('historyFilterDot').hidden = !hasActiveFilter;
 
       const q = document.getElementById('historySearch').value.trim().toLowerCase();
       const filtered = sortTxDesc(state.transactions).filter(tx => {
@@ -811,10 +981,10 @@
       const totOut = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
 
       document.getElementById('historySummaryStrip').innerHTML = `
-        <span><strong>${filtered.length}</strong> transaksi</span>
-        <div style="display:flex;gap:14px;flex-wrap:wrap;" class="tabular">
-          <span style="color:var(--success);font-weight:700;">Masuk: ${displayRp(totIn)}</span>
-          <span style="color:var(--danger);font-weight:700;">Keluar: ${displayRp(totOut)}</span>
+        <span class="history-summary-count"><strong>${filtered.length}</strong> transaksi</span>
+        <div class="history-summary-totals tabular">
+          <span class="history-summary-in">Masuk: ${displayRp(totIn)}</span>
+          <span class="history-summary-out">Keluar: ${displayRp(totOut)}</span>
         </div>
       `;
 
@@ -827,11 +997,12 @@
             <p style="font-weight:700;margin-bottom:4px;">${noTransactions ? 'Belum ada transaksi' : 'Tidak ada transaksi ditemukan'}</p>
             <p class="page-sub" style="margin-bottom:14px;">${noTransactions ? 'Catat transaksi pertama untuk mulai melihat riwayatmu.' : 'Coba reset filter atau catat transaksi baru.'}</p>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              ${noTransactions ? '' : '<button class="btn btn-secondary" id="emptyResetBtn">Reset Filter</button>'}
-              <button class="btn btn-primary" data-empty-add>${noTransactions ? 'Catat Transaksi Pertama' : 'Catat Transaksi'}</button>
+              ${noTransactions ? '' : '<button class="btn btn-secondary" id="emptyResetBtn"><i data-lucide="rotate-ccw"></i><span>Reset Filter</span></button>'}
+              <button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>${noTransactions ? 'Catat Transaksi Pertama' : 'Catat Transaksi'}</span></button>
             </div>
           </div>
         `;
+        if (window.lucide) lucide.createIcons();
         return;
       }
 
@@ -844,11 +1015,27 @@
         <div class="date-header">${escapeHtml(formatDateIndo(d))}</div>
         <div class="tx-list">${items.map(buildTxRowHTML).join('')}</div>
       `).join('');
+      if (window.lucide) lucide.createIcons();
     }
 
     function renderAll() {
+      balanceCountUpGeneration++;
       document.getElementById('settingsHideBalanceToggle').checked = state.hideBalance;
       document.getElementById('settingsUserName').value = state.userName || '';
+      const autoLockToggle = document.getElementById('autoLockToggle');
+      autoLockToggle.checked = !!state.settings.autoLockEnabled && state.settings.pinEnabled;
+      document.getElementById('autoLockStatus').textContent = !state.settings.pinEnabled || !state.settings.pinHash
+        ? 'Butuh PIN'
+        : (state.settings.autoLockEnabled ? 'Aktif' : 'Nonaktif');
+      document.getElementById('settingsPinToggle').checked = state.settings.pinEnabled;
+      document.getElementById('settingsThemeStatus').textContent = state.theme === 'dark' ? 'Aktif' : 'Terang';
+      document.getElementById('settingsBalanceStatus').textContent = state.hideBalance ? 'Disembunyikan' : 'Tampil';
+      document.getElementById('settingsPinStatus').textContent = state.settings.pinEnabled ? 'Aktif' : 'Nonaktif';
+      const biometricSettingsButton = document.getElementById('manageBiometricBtn');
+      biometricSettingsButton.hidden = !state.settings.pinEnabled || !biometricPlatformAvailable;
+      biometricSettingsButton.innerHTML = `<i data-lucide="fingerprint"></i>`;
+      biometricSettingsButton.setAttribute('aria-label', state.settings.biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik');
+      biometricSettingsButton.title = state.settings.biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik';
       document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
       document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
         button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
@@ -861,6 +1048,18 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function renderCategoryManager() {
+      const type = document.getElementById('categoryTypeSelect').value;
+      const list = document.getElementById('categoryManageList');
+      list.innerHTML = CATEGORIES[type].map((category, index) => `
+        <div class="category-manage-item">
+          <span>${escapeHtml(category)}</span>
+          <button type="button" class="category-remove-btn" data-remove-category data-category-type="${type}" data-category-index="${index}" aria-label="Hapus kategori ${escapeHtml(category)}" title="Hapus kategori"><i data-lucide="trash-2"></i></button>
+        </div>
+      `).join('');
+      if (window.lucide) lucide.createIcons({ root: list });
+    }
+
     /* =========================================================================
        6. MODALS HELPERS
     ========================================================================= */
@@ -870,10 +1069,270 @@
     }
     function closeModal(id) {
       document.getElementById(id).classList.remove('open');
+      if (id === 'deleteAllDataModal') document.getElementById(id).classList.remove('pin-forgot-confirm');
+      if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
+        document.getElementById('settingsPinToggle').checked = false;
+      }
+    }
+
+    function randomPinSalt() {
+      const bytes = new Uint8Array(16);
+      if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    function fallbackPinDigest(value) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0x9e3779b9;
+      for (let round = 0; round < 2048; round++) {
+        const input = `${round}:${value}`;
+        for (let i = 0; i < input.length; i++) {
+          h1 = Math.imul(h1 ^ input.charCodeAt(i), 0x01000193);
+          h2 = Math.imul(h2 ^ (input.charCodeAt(i) + round), 0x85ebca6b);
+        }
+        h1 ^= h1 >>> 13;
+        h2 ^= h2 >>> 16;
+      }
+      return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+    }
+
+    async function pinDigest(pin, salt) {
+      const source = `${salt}:${pin}`;
+      if (window.crypto?.subtle && window.TextEncoder) {
+        try {
+          const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+          return { algorithm: 'sha256', digest: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') };
+        } catch (err) {}
+      }
+      return { algorithm: 'fallback', digest: fallbackPinDigest(source) };
+    }
+
+    async function createPinHash(pin) {
+      const salt = randomPinSalt();
+      const result = await pinDigest(pin, salt);
+      return `${result.algorithm}$${salt}$${result.digest}`;
+    }
+
+    async function verifyPinHash(pin, storedHash) {
+      const [algorithm, salt, expected] = String(storedHash || '').split('$');
+      if (!algorithm || !salt || !expected) return false;
+      const source = `${salt}:${pin}`;
+      let actual;
+      if (algorithm === 'fallback') actual = fallbackPinDigest(source);
+      else if (algorithm === 'sha256' && window.crypto?.subtle && window.TextEncoder) {
+        try {
+          const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+          actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        } catch (err) { return false; }
+      } else return false;
+      if (actual.length !== expected.length) return false;
+      let difference = 0;
+      for (let i = 0; i < actual.length; i++) difference |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+      return difference === 0;
+    }
+
+    function setPinModalMode(mode) {
+      pinFlow = mode;
+      const isSetup = mode === 'setup';
+      document.getElementById('pinModalTitle').textContent = isSetup ? 'Atur PIN' : 'Nonaktifkan Kunci PIN';
+      document.getElementById('pinPrimaryLabel').textContent = isSetup ? `PIN baru (${PIN_LENGTH} digit)` : `PIN saat ini (${PIN_LENGTH} digit)`;
+      document.getElementById('pinConfirmGroup').hidden = !isSetup;
+      document.getElementById('pinModalSubmitLabel').textContent = isSetup ? 'Simpan PIN' : 'Verifikasi';
+      document.getElementById('pinPrimaryInput').value = '';
+      document.getElementById('pinConfirmInput').value = '';
+      updatePinSetupDisplay();
+      document.getElementById('pinModalError').textContent = '';
+      document.getElementById('pinModalError').classList.remove('show');
+      openModal('pinSetupModal');
+      document.getElementById('pinPrimaryInput').focus();
+    }
+
+    function updatePinLockDisplay() {
+      document.querySelectorAll('[data-pin-dot]').forEach((dot, index) => {
+        dot.classList.toggle('is-filled', index < pinBuffer.length);
+        dot.classList.toggle('is-error', document.getElementById('pinLockDots').classList.contains('is-error'));
+      });
+    }
+
+    function updatePinSetupDisplay() {
+      const length = document.getElementById('pinPrimaryInput').value.length;
+      document.querySelectorAll('[data-pin-setup-dot]').forEach((dot, index) => {
+        dot.classList.toggle('is-filled', index < length);
+      });
+    }
+
+    function clearPinEntry() {
+      pinBuffer = '';
+      document.getElementById('pinLockDots').classList.remove('is-error', 'is-shaking');
+      updatePinLockDisplay();
+    }
+
+    function appendPinDigit(digit) {
+      if (pinVerifyInFlight || pinErrorTimer || pinBuffer.length >= PIN_LENGTH) return;
+      triggerHaptic(10);
+      pinBuffer += digit;
+      document.getElementById('pinLockError').hidden = true;
+      document.getElementById('pinLockDots').classList.remove('is-error');
+      updatePinLockDisplay();
+      if (pinBuffer.length === PIN_LENGTH) submitPinLock();
+    }
+
+    function removePinDigit() {
+      if (pinVerifyInFlight || pinErrorTimer) return;
+      triggerHaptic(10);
+      pinBuffer = pinBuffer.slice(0, -1);
+      document.getElementById('pinLockError').hidden = true;
+      document.getElementById('pinLockDots').classList.remove('is-error');
+      updatePinLockDisplay();
+    }
+
+    async function submitPinLock() {
+      if (pinVerifyInFlight || pinBuffer.length !== PIN_LENGTH) return;
+      pinVerifyInFlight = true;
+      const attempt = pinBuffer;
+      const error = document.getElementById('pinLockError');
+      const correct = await verifyPinHash(attempt, state.settings.pinHash);
+      pinVerifyInFlight = false;
+      if (document.getElementById('pinLockOverlay').hidden) return;
+      if (correct) {
+        clearTimeout(pinErrorTimer);
+        pinErrorTimer = null;
+        clearPinEntry();
+        document.getElementById('pinLockOverlay').hidden = true;
+        return;
+      }
+      error.textContent = 'PIN salah. Coba lagi.';
+      error.hidden = false;
+      document.getElementById('pinLockDots').classList.add('is-error', 'is-shaking');
+      updatePinLockDisplay();
+      pinErrorTimer = setTimeout(() => {
+        pinErrorTimer = null;
+        clearPinEntry();
+      }, 350);
+    }
+
+    function shouldLockApp() {
+      return Boolean(state.settings.pinEnabled && state.settings.pinHash && state.settings.autoLockEnabled);
+    }
+
+    async function openPinLockOverlay() {
+      if (!shouldLockApp()) {
+        document.getElementById('pinLockOverlay').hidden = true;
+        return;
+      }
+      await showPinLockIfEnabled(true);
+    }
+
+    async function isBiometricSupported() {
+      try {
+        return !!window.PublicKeyCredential && typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function' &&
+          await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function randomWebAuthnBytes(length = 32) {
+      const bytes = new Uint8Array(length);
+      window.crypto.getRandomValues(bytes);
+      return bytes;
+    }
+
+    function encodeBase64Url(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function decodeBase64Url(value) {
+      const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+      return Uint8Array.from(binary, character => character.charCodeAt(0));
+    }
+
+    async function enableBiometricAuth() {
+      if (!await isBiometricSupported() || !navigator.credentials?.create) {
+        showToast('Biometrik tidak tersedia di perangkat ini');
+        return;
+      }
+      try {
+        const credential = await navigator.credentials.create({ publicKey: {
+          challenge: randomWebAuthnBytes(),
+          rp: { name: 'Catat Cuan', id: location.hostname },
+          user: { id: randomWebAuthnBytes(16), name: 'catat-cuan-user', displayName: state.userName || 'Pengguna Catat Cuan' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          timeout: 60000,
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+          attestation: 'none'
+        } });
+        if (!credential) return;
+        state.settings.biometricCredentialId = encodeBase64Url(credential.rawId);
+        state.settings.biometricEnabled = true;
+        if (!(await saveState())) {
+          state.settings.biometricEnabled = false;
+          state.settings.biometricCredentialId = '';
+          return;
+        }
+        renderAll();
+        await showPinLockIfEnabled(false);
+        showToast('Biometrik berhasil diaktifkan');
+      } catch (err) {
+        showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.');
+      }
+    }
+
+    async function authenticateBiometric() {
+      if (!await isBiometricSupported() || !navigator.credentials?.get || !state.settings.biometricCredentialId) {
+        document.getElementById('pinLockError').textContent = 'Biometrik tidak tersedia. Gunakan PIN.';
+        document.getElementById('pinLockError').hidden = false;
+        return;
+      }
+      try {
+        const assertion = await navigator.credentials.get({ publicKey: {
+          challenge: randomWebAuthnBytes(),
+          allowCredentials: [{ type: 'public-key', id: decodeBase64Url(state.settings.biometricCredentialId) }],
+          userVerification: 'required',
+          timeout: 60000
+        } });
+        if (assertion) {
+          clearTimeout(pinErrorTimer);
+          pinErrorTimer = null;
+          clearPinEntry();
+          document.getElementById('pinLockOverlay').hidden = true;
+        }
+      } catch (err) {
+        const error = document.getElementById('pinLockError');
+        error.textContent = 'Biometrik dibatalkan atau gagal. Masukkan PIN.';
+        error.hidden = false;
+      }
+    }
+
+    async function showPinLockIfEnabled(showLock = true) {
+      const isEnabled = state.settings?.pinEnabled && state.settings?.pinHash;
+      const overlay = document.getElementById('pinLockOverlay');
+      overlay.hidden = !showLock || !shouldLockApp();
+      clearPinEntry();
+      pinVerifyInFlight = false;
+      clearTimeout(pinErrorTimer);
+      pinErrorTimer = null;
+      document.getElementById('pinLockError').hidden = true;
+      document.getElementById('pinLockSubtitle').textContent = `Masukkan ${PIN_LENGTH} digit PIN kamu`;
+      document.getElementById('pinLockDots').setAttribute('aria-label', `PIN ${PIN_LENGTH} digit`);
+      document.querySelectorAll('[data-pin-dot]').forEach((dot, index) => { dot.hidden = index >= PIN_LENGTH; });
+      updatePinLockDisplay();
+      biometricPlatformAvailable = await isBiometricSupported();
+      document.getElementById('pinBiometricBtn').hidden = !(isEnabled && biometricPlatformAvailable && state.settings.biometricEnabled && state.settings.biometricCredentialId);
+      const settingsButton = document.getElementById('manageBiometricBtn');
+      settingsButton.hidden = !(state.settings.pinEnabled && biometricPlatformAvailable);
+      settingsButton.setAttribute('aria-label', state.settings.biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik');
+      settingsButton.title = state.settings.biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik';
+      if (window.lucide) lucide.createIcons();
     }
 
     function fillWalletSelect(el, selectedId) {
-      el.innerHTML = state.wallets.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.name)} (${formatRp(getWalletBalance(w.id))})</option>`).join('');
+      el.innerHTML = state.wallets.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.name)} (${displayRp(getWalletBalance(w.id))})</option>`).join('');
       if (selectedId && state.wallets.some(w => w.id === selectedId)) el.value = selectedId;
     }
 
@@ -925,7 +1384,7 @@
       document.getElementById('trAmount').value = editTransfer?.amount || '';
       document.getElementById('trNote').value = editTransfer?.note || '';
       document.getElementById('trDeleteBtn').style.display = editTransfer ? 'inline-flex' : 'none';
-      document.getElementById('trSubmitBtn').textContent = editTransfer ? 'Simpan Perubahan' : 'Kirim Transfer';
+      document.getElementById('trSubmitLabel').textContent = editTransfer ? 'Simpan Perubahan' : 'Kirim Transfer';
       openModal('transferModal');
     }
 
@@ -955,9 +1414,8 @@
       const setupThemeBtn = e.target.closest('[data-setup-color-theme]');
       if (setupThemeBtn) {
         state.colorTheme = setupThemeBtn.dataset.setupColorTheme;
-        document.documentElement.setAttribute('data-color-theme', state.colorTheme);
+        applyTheme();
         document.querySelectorAll('[data-setup-color-theme]').forEach(button => button.classList.toggle('active', button === setupThemeBtn));
-        document.querySelectorAll('[data-select-color-theme]').forEach(button => button.classList.toggle('active', button.dataset.selectColorTheme === state.colorTheme));
         saveUIPreferences();
         return;
       }
@@ -977,7 +1435,7 @@
       const closeBtn = e.target.closest('[data-close]');
       if (closeBtn) return closeModal(closeBtn.dataset.close);
 
-      if (e.target.classList.contains('modal-backdrop')) return e.target.classList.remove('open');
+      if (e.target.classList.contains('modal-backdrop')) return closeModal(e.target.id);
 
       const txTypeBtn = e.target.closest('[data-tx-type]');
       if (txTypeBtn) return setTxType(txTypeBtn.dataset.txType);
@@ -986,7 +1444,7 @@
       if (editTxBtn) {
         const tx = state.transactions.find(t => t.id === editTxBtn.dataset.editTx);
         if (tx && tx.type !== 'transfer') openTxModal(tx.type, tx);
-        else if (tx) showToast(`Transfer ${formatRp(tx.amount)} (${getWalletName(tx.walletId)} → ${getWalletName(tx.toWalletId)})`);
+        else if (tx) showToast(`Transfer ${displayRp(tx.amount)} (${getWalletName(tx.walletId)} → ${getWalletName(tx.toWalletId)})`);
         return;
       }
 
@@ -1027,15 +1485,19 @@
         return;
       }
 
-      const colorThemeBtn = e.target.closest('[data-select-color-theme]');
-      if (colorThemeBtn) {
-        const nextTheme = colorThemeBtn.dataset.selectColorTheme;
-        if (THEME_LABELS[nextTheme]) {
-          state.colorTheme = nextTheme;
-          await saveState();
+      const accentSwatch = e.target.closest('.accent-swatch');
+      if (accentSwatch) {
+        const nextTheme = ACCENT_SWATCH_THEMES[accentSwatch.dataset.theme];
+        if (!nextTheme || !THEME_LABELS[nextTheme]) return;
+        const previousTheme = state.colorTheme;
+        state.colorTheme = nextTheme;
+        if (!(await saveState())) {
+          state.colorTheme = previousTheme;
           renderAll();
-          showToast(`Tema ${THEME_LABELS[nextTheme]} diterapkan`);
+          return;
         }
+        renderAll();
+        showToast(`${ACCENT_SHORT_LABELS[nextTheme]} aktif`);
         return;
       }
 
@@ -1090,6 +1552,7 @@
       state.userName = name;
       if (!(await saveState())) return;
       renderAll();
+      closeModal('profileModal');
       showToast('Nama pengguna diperbarui');
     };
 
@@ -1119,6 +1582,8 @@
       state.hideBalance = !state.hideBalance;
       await saveState();
       renderAll();
+      animateBalanceRefresh();
+      triggerHaptic(10);
     };
 
     document.getElementById('homeIncomeBtn').onclick = () => openTxModal('income');
@@ -1133,22 +1598,234 @@
     document.getElementById('addWalletBtn').onclick = () => openWalletModal();
     document.getElementById('historyAddBtn').onclick = () => openTxModal('expense');
     document.getElementById('historyResetFilterBtn').onclick = resetHistoryFilters;
+    document.getElementById('openHistoryFilterBtn').onclick = () => openModal('historyFilterModal');
+    document.getElementById('applyHistoryFilterBtn').onclick = () => closeModal('historyFilterModal');
 
     document.getElementById('historySearch').oninput = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
     document.getElementById('historyCategoryFilter').onchange = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
     document.getElementById('historyWalletFilter').onchange = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
     document.getElementById('statsPeriodSelect').onchange = () => renderStats();
+    document.querySelectorAll('[data-stats-period]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const periodSelect = document.getElementById('statsPeriodSelect');
+        periodSelect.value = button.dataset.statsPeriod;
+        periodSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
 
     document.getElementById('settingsThemeToggle').onchange = async (e) => {
+      triggerHaptic(10);
       state.theme = e.target.checked ? 'dark' : 'light';
       await saveState();
       renderAll();
     };
     document.getElementById('settingsHideBalanceToggle').onchange = async (e) => {
+      triggerHaptic(10);
       state.hideBalance = e.target.checked;
       await saveState();
       renderAll();
+      animateBalanceRefresh();
     };
+
+    document.getElementById('autoLockToggle').onchange = async (e) => {
+      if (!state.settings.pinEnabled || !state.settings.pinHash) {
+        e.target.checked = false;
+        document.getElementById('autoLockStatus').textContent = 'Butuh PIN';
+        showToast('Aktifkan Kunci PIN terlebih dahulu');
+        return;
+      }
+      const previous = state.settings.autoLockEnabled;
+      state.settings.autoLockEnabled = e.target.checked;
+      document.getElementById('autoLockStatus').textContent = state.settings.autoLockEnabled ? 'Aktif' : 'Nonaktif';
+      triggerHaptic(10);
+      if (!(await saveState())) {
+        state.settings.autoLockEnabled = previous;
+        renderAll();
+      }
+    };
+    document.getElementById('settingsPinToggle').onchange = async (e) => {
+      triggerHaptic(10);
+      if (e.target.checked) {
+        if (state.settings.pinHash) {
+          state.settings.pinEnabled = true;
+          if (await saveState()) {
+            renderAll();
+            await showPinLockIfEnabled(false);
+          }
+          return;
+        }
+        setPinModalMode('setup');
+      } else {
+        e.target.checked = true;
+        setPinModalMode('verify-disable');
+      }
+    };
+
+    document.getElementById('pinPrimaryInput').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH); updatePinSetupDisplay(); });
+    document.getElementById('pinConfirmInput').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH); });
+    document.getElementById('pinSetupForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const primary = document.getElementById('pinPrimaryInput').value;
+      const confirm = document.getElementById('pinConfirmInput').value;
+      const error = document.getElementById('pinModalError');
+      error.classList.remove('show');
+      if (primary.length !== PIN_LENGTH || !/^\d+$/.test(primary)) {
+        error.textContent = `PIN harus terdiri dari ${PIN_LENGTH} digit.`;
+        error.classList.add('show');
+        return;
+      }
+      if (pinFlow === 'setup' && primary !== confirm) {
+        error.textContent = 'Konfirmasi PIN belum cocok.';
+        error.classList.add('show');
+        return;
+      }
+      const previous = { ...state.settings };
+      if (pinFlow === 'setup') {
+        state.settings.pinHash = await createPinHash(primary);
+        state.settings.pinEnabled = true;
+        state.settings.pinLength = PIN_LENGTH;
+        state.settings.autoLockEnabled = true;
+        state.settings.biometricEnabled = false;
+        state.settings.biometricCredentialId = '';
+      } else {
+        if (!(await verifyPinHash(primary, state.settings.pinHash))) {
+          error.textContent = 'PIN salah. Kunci tetap aktif.';
+          error.classList.add('show');
+          return;
+        }
+        state.settings.pinEnabled = false;
+        state.settings.pinHash = '';
+        state.settings.pinLength = 0;
+        state.settings.autoLockEnabled = false;
+        state.settings.biometricEnabled = false;
+        state.settings.biometricCredentialId = '';
+      }
+      if (!(await saveState())) {
+        state.settings = previous;
+        document.getElementById('settingsPinToggle').checked = previous.pinEnabled;
+        error.textContent = 'PIN gagal disimpan. Coba lagi.';
+        error.classList.add('show');
+        return;
+      }
+      closeModal('pinSetupModal');
+      renderAll();
+      await showPinLockIfEnabled(false);
+      showToast(pinFlow === 'setup' ? 'Kunci PIN diaktifkan' : 'Kunci PIN dinonaktifkan');
+    };
+
+    document.getElementById('openProfileModalBtn').onclick = () => {
+      document.getElementById('settingsUserName').value = state.userName || '';
+      openModal('profileModal');
+    };
+    document.getElementById('openCategoriesModalBtn').onclick = () => {
+      renderCategoryManager();
+      openModal('categoriesModal');
+    };
+    document.getElementById('openCycleModalBtn').onclick = () => {
+      const select = document.getElementById('cycleStartDaySelect');
+      if (!select.options.length) select.innerHTML = Array.from({ length: 28 }, (_, index) => `<option value="${index + 1}">${index + 1}</option>`).join('');
+      select.value = String(state.settings.cycleStartDay || 1);
+      openModal('cycleModal');
+    };
+    document.getElementById('saveCycleStartBtn').onclick = async () => {
+      state.settings.cycleStartDay = Math.min(28, Math.max(1, Number(document.getElementById('cycleStartDaySelect').value) || 1));
+      if (!(await saveState())) return;
+      closeModal('cycleModal');
+      showToast(`Siklus dimulai tanggal ${state.settings.cycleStartDay}`);
+    };
+    document.getElementById('manageBiometricBtn').onclick = async () => {
+      if (state.settings.biometricEnabled) {
+        const previousId = state.settings.biometricCredentialId;
+        state.settings.biometricEnabled = false;
+        state.settings.biometricCredentialId = '';
+        if (!(await saveState())) {
+          state.settings.biometricEnabled = true;
+          state.settings.biometricCredentialId = previousId;
+          return;
+        }
+        renderAll();
+        await showPinLockIfEnabled(false);
+        showToast('Biometrik dinonaktifkan');
+      } else await enableBiometricAuth();
+    };
+    document.getElementById('forgotPinBtn').onclick = () => openModal('forgotPinModal');
+    document.getElementById('resetPinOnlyBtn').onclick = async () => {
+      const previous = { ...state.settings };
+      state.settings.pinEnabled = false;
+      state.settings.pinHash = '';
+      state.settings.pinLength = 0;
+      state.settings.autoLockEnabled = false;
+      state.settings.biometricEnabled = false;
+      state.settings.biometricCredentialId = '';
+      if (!(await saveState())) {
+        state.settings = previous;
+        return;
+      }
+      closeModal('forgotPinModal');
+      document.getElementById('pinLockOverlay').hidden = true;
+      renderAll();
+      await showPinLockIfEnabled(false);
+      showToast('PIN direset. Dashboard sudah terbuka.');
+    };
+    document.getElementById('resetDataFromPinBtn').onclick = () => {
+      closeModal('forgotPinModal');
+      const deleteModal = document.getElementById('deleteAllDataModal');
+      deleteModal.classList.add('pin-forgot-confirm');
+      openModal('deleteAllDataModal');
+    };
+    document.getElementById('categoryTypeSelect').onchange = renderCategoryManager;
+    document.getElementById('addCategoryBtn').onclick = async () => {
+      const type = document.getElementById('categoryTypeSelect').value;
+      const input = document.getElementById('newCategoryInput');
+      const name = input.value.trim();
+      if (!name) return input.focus();
+      if (CATEGORIES[type].some(category => category.toLowerCase() === name.toLowerCase())) {
+        showToast('Kategori sudah ada');
+        return;
+      }
+      CATEGORIES[type].push(name);
+      state.settings.categories[type] = CATEGORIES[type];
+      if (!(await saveState())) return;
+      input.value = '';
+      renderCategoryManager();
+      renderAll();
+      if (window.lucide) lucide.createIcons();
+    };
+    document.getElementById('categoryManageList').addEventListener('click', async (e) => {
+      const removeButton = e.target.closest('[data-remove-category]');
+      if (!removeButton) return;
+      const type = removeButton.dataset.categoryType;
+      const index = Number(removeButton.dataset.categoryIndex);
+      if (CATEGORIES[type].length <= 1) return showToast('Sisakan minimal satu kategori');
+      CATEGORIES[type].splice(index, 1);
+      state.settings.categories[type] = CATEGORIES[type];
+      if (!(await saveState())) return;
+      renderCategoryManager();
+      renderAll();
+    });
+
+    document.getElementById('pinLockOverlay').addEventListener('click', async (e) => {
+      const digitButton = e.target.closest('[data-pin-digit]');
+      if (digitButton) appendPinDigit(digitButton.dataset.pinDigit);
+      else if (e.target.closest('#pinBackspaceBtn')) removePinDigit();
+      else if (e.target.closest('#pinBiometricBtn')) await authenticateBiometric();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && shouldLockApp()) openPinLockOverlay();
+    });
+    window.addEventListener('keydown', async (e) => {
+      if (document.getElementById('pinLockOverlay').hidden) return;
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        appendPinDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        removePinDigit();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        await submitPinLock();
+      }
+    });
 
     // Forms: Transaction
     document.getElementById('txForm').onsubmit = async (e) => {
@@ -1185,7 +1862,8 @@
         state.transactions.unshift(payload);
         showToast('Transaksi berhasil dicatat');
       }
-      await saveState();
+      const saved = await saveState();
+      if (saved) triggerHaptic(10);
       closeModal('txModal');
       renderAll();
     };
@@ -1238,10 +1916,11 @@
       } else {
         state.transactions.unshift(payload);
       }
-      await saveState();
+      const saved = await saveState();
+      if (saved) triggerHaptic(10);
       closeModal('transferModal');
       renderAll();
-      showToast(existingTransfer ? 'Transfer diperbarui' : `Transfer ${formatRp(amount)} berhasil`);
+      showToast(existingTransfer ? 'Transfer diperbarui' : `Transfer ${displayRp(amount)} berhasil`);
     };
 
     document.getElementById('trDeleteBtn').onclick = async () => {
@@ -1326,17 +2005,18 @@
           const parsed = JSON.parse(ev.target.result);
           if (Array.isArray(parsed.wallets) && Array.isArray(parsed.transactions)) {
             const importingDuringSetup = !document.getElementById('setupOverlay').hidden;
-            state = {
+            state = normalizeStateSettings({
               ...createSeedState(),
               ...parsed,
               userName: parsed.userName || localStorage.getItem(PROFILE_NAME_KEY) || '',
               setupCompleted: true
-            };
+            });
             const saved = await saveState();
             if (!saved) return;
             setSetupVisibility(false);
             if (importingDuringSetup) await switchTab('home');
             else renderAll();
+            await openPinLockOverlay();
             showToast('Backup JSON berhasil diimpor');
           } else {
             showToast('Format JSON tidak valid');
@@ -1349,26 +2029,16 @@
       e.target.value = '';
     };
 
-    document.getElementById('resetDataBtn').onclick = () => openModal('confirmResetModal');
-    document.getElementById('confirmResetYesBtn').onclick = async () => {
-      const userName = state.userName;
-      state = applyUIPreferences(createSeedState());
-      state.userName = userName;
-      state.setupCompleted = true;
-      await saveState();
-      closeModal('confirmResetModal');
-      switchTab('home');
-      showToast('Data dummy berhasil direset');
-    };
-
     document.getElementById('deleteAllDataBtn').onclick = () => openModal('deleteAllDataModal');
     document.getElementById('confirmDeleteAllDataBtn').onclick = async () => {
-      state = applyUIPreferences(createBlankState());
+      state = applyUIPreferences(normalizeStateSettings(createBlankState()));
+      state.settings.autoLockEnabled = false;
       localStorage.removeItem(PROFILE_NAME_KEY);
       localStorage.removeItem(SETUP_COMPLETED_KEY);
       const saved = await saveState();
       if (!saved) return;
       closeModal('deleteAllDataModal');
+      document.getElementById('pinLockOverlay').hidden = true;
       document.getElementById('setupWalletRows').innerHTML = '';
       renderAll();
       setSetupVisibility(true);
@@ -1377,25 +2047,40 @@
 
     let deferredInstallPrompt = null;
 
+    function isAppInstalled() {
+      return window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+        window.navigator.standalone === true;
+    }
+
+    function syncInstallButtonVisibility() {
+      const installButton = document.getElementById('pwaInstallBtn');
+      const hidden = isAppInstalled() || !deferredInstallPrompt;
+      if (installButton) installButton.hidden = hidden;
+      const installRow = document.getElementById('installAppSettingRow');
+      if (installRow) installRow.hidden = hidden;
+    }
+
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
-      deferredInstallPrompt = event;
-      const installButton = document.getElementById('pwaInstallBtn');
-      if (installButton) installButton.style.display = 'inline-flex';
+      deferredInstallPrompt = isAppInstalled() ? null : event;
+      syncInstallButtonVisibility();
     });
 
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
-      const installButton = document.getElementById('pwaInstallBtn');
-      if (installButton) installButton.style.display = 'none';
+      syncInstallButtonVisibility();
     });
+
+    window.matchMedia('(display-mode: standalone)').addEventListener('change', syncInstallButtonVisibility);
+    syncInstallButtonVisibility();
 
     document.getElementById('pwaInstallBtn').onclick = async () => {
       if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
       await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
-      document.getElementById('pwaInstallBtn').style.display = 'none';
+      syncInstallButtonVisibility();
     };
 
     async function registerServiceWorker() {
@@ -1411,13 +2096,16 @@
        8. INITIALIZATION
     ========================================================================= */
     document.addEventListener('DOMContentLoaded', async () => {
+      syncInstallButtonVisibility();
       try {
         await initializeState();
         await switchTab(state.activeTab || 'home');
+        syncThemeColor();
         setSetupVisibility(!state.setupCompleted);
+        await openPinLockOverlay();
       } catch (err) {
         console.error('Gagal memulai penyimpanan IndexedDB:', err);
-        state = applyUIPreferences(createBlankState());
+        state = applyUIPreferences(normalizeStateSettings(createBlankState()));
         renderAll();
         setSetupVisibility(true);
       }
