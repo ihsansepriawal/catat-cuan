@@ -455,9 +455,18 @@
     function renderHome() {
       const name = state.userName || 'Teman Cuan';
       document.getElementById('userGreeting').textContent = name;
-      document.getElementById('userAvatarInitials').textContent = name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join('') || 'TC';
       document.getElementById('homeTotalBalance').textContent = displayRp(getTotalBalance());
       document.getElementById('homeWalletMeta').textContent = `${state.wallets.length} dompet aktif`;
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const monthTransactions = state.transactions.filter(tx => tx.date?.startsWith(monthKey));
+      const monthlyIncome = monthTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const monthlyExpense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const cashFlowRate = monthlyIncome > 0 ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100) : 0;
+      const trendBadge = document.getElementById('homeTrendBadge');
+      trendBadge.querySelector('span').textContent = `${cashFlowRate}% bulan ini`;
+      trendBadge.querySelector('i').setAttribute('data-lucide', cashFlowRate >= 0 ? 'trending-up' : 'trending-down');
+      trendBadge.setAttribute('aria-label', `Arus kas bulan ini ${cashFlowRate}% dari pemasukan`);
       document.getElementById('toggleBalanceIcon').setAttribute('data-lucide', state.hideBalance ? 'eye-off' : 'eye');
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
@@ -1070,15 +1079,6 @@
     };
 
     document.getElementById('setupImportBtn').onclick = () => document.getElementById('importJsonBtn').click();
-    document.getElementById('setupSampleBtn').onclick = async () => {
-      const sampleState = createSeedState();
-      sampleState.userName = document.getElementById('setupUserName').value.trim() || localStorage.getItem(PROFILE_NAME_KEY) || 'Teman Cuan';
-      sampleState.theme = state.theme;
-      sampleState.colorTheme = state.colorTheme;
-      sampleState.setupCompleted = true;
-      await finishSetup(sampleState);
-    };
-
     document.getElementById('saveUserNameBtn').onclick = async () => {
       const input = document.getElementById('settingsUserName');
       const name = input.value.trim();

@@ -20,6 +20,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#3D4AF5">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body>
 
@@ -56,7 +57,7 @@
         <div class="hero-card">
           <div class="hero-top">
             <div class="profile-row">
-              <div class="avatar" id="userAvatarInitials" aria-hidden="true">TC</div>
+              <div class="avatar" id="userAvatarInitials"><img src="icons/icon-192.png" alt="Logo Catat Cuan" /></div>
               <div>
                 <div class="greeting-small">Selamat datang kembali</div>
                 <div class="greeting-name">Halo, <span id="userGreeting">Teman Cuan</span></div>
@@ -80,7 +81,13 @@
             </button>
           </div>
           <div class="balance-amount tabular" id="homeTotalBalance">Rp 0</div>
-          <div class="balance-meta" id="homeWalletMeta">5 dompet aktif</div>
+          <div class="balance-meta-row">
+            <div class="balance-meta-pill" id="homeWalletMeta">5 dompet aktif</div>
+            <div class="balance-meta-pill balance-trend-pill" id="homeTrendBadge" aria-label="Arus kas bulan ini">
+              <i data-lucide="trending-up" aria-hidden="true"></i>
+              <span>0% bulan ini</span>
+            </div>
+          </div>
 
           <div class="hero-actions">
             <button class="hero-action-btn" id="homeIncomeBtn">
@@ -263,14 +270,14 @@
         <div class="page-header">
           <div>
             <h1 class="page-title">Pengaturan</h1>
-            <p class="page-sub">Tema tampilan &amp; manajemen data lokal</p>
+            <p class="page-sub">Tampilan dan data aplikasi</p>
           </div>
         </div>
 
         <div class="card" style="margin-bottom: 16px;">
           <div class="setting-row">
             <div>
-              <div class="setting-title">Mode Gelap (Dark Mode)</div>
+              <div class="setting-title">Mode Gelap</div>
               <div class="setting-desc">Ubah tampilan ke palet gelap yang harmonis</div>
             </div>
             <label class="switch" aria-label="Toggle mode gelap">
@@ -307,7 +314,7 @@
 
         <div class="card" style="margin-bottom: 16px;">
           <div class="setting-title">Tema Warna Aplikasi</div>
-          <div class="setting-desc">Pilih aksen warna utama yang sinkron di Light &amp; Dark Mode</div>
+          <div class="setting-desc">Pilih warna aksen aplikasi</div>
           <div class="theme-grid" id="colorThemeGrid">
             <button type="button" class="theme-card active" data-select-color-theme="indigo" aria-label="Pilih tema Indigo Classic">
               <div class="theme-swatch-row">
@@ -374,10 +381,6 @@
           </div>
         </div>
 
-        <div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">
-          <strong style="color:var(--text);">Catat Cuan · Prototype Keuangan Pribadi</strong><br />
-          Data utama tersimpan di IndexedDB (<code>catat_cuan_db</code>); preferensi tampilan tersimpan di <code>localStorage</code>.
-        </div>
       </section>
     </main>
 
@@ -448,8 +451,6 @@
       </form>
       <div class="setup-secondary-actions">
         <button type="button" id="setupImportBtn">Import Backup JSON</button>
-        <span aria-hidden="true">atau</span>
-        <button type="button" id="setupSampleBtn">Coba dengan Data Contoh</button>
       </div>
     </section>
   </div>
