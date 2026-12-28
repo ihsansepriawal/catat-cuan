@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light" data-color-theme="indigo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Catat Cuan — Keuangan Pribadi</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- ==================== DESKTOP SIDEBAR ==================== -->
+    <aside class="sidebar" aria-label="Navigasi Desktop">
+      <div class="brand">
+        <div class="brand-icon"><i data-lucide="wallet"></i></div>
+        <div>
+          <div class="brand-title">Catat Cuan</div>
+          <div class="brand-sub">Keuangan Pribadi</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-btn active" data-nav="home"><i data-lucide="home"></i><span>Beranda</span></button>
+        <button class="nav-btn" data-nav="wallets"><i data-lucide="credit-card"></i><span>Dompet</span></button>
+        <button class="nav-btn" data-nav="stats"><i data-lucide="bar-chart-3"></i><span>Statistik</span></button>
+        <button class="nav-btn" data-nav="history"><i data-lucide="receipt"></i><span>Riwayat</span></button>
+        <button class="nav-btn" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary" id="sidebarAddBtn"><i data-lucide="plus" style="width:18px;height:18px;"></i><span>Catat Transaksi</span></button>
+        <button class="btn btn-secondary" id="sidebarThemeBtn"><i data-lucide="moon" id="sidebarThemeIcon" style="width:18px;height:18px;"></i><span id="sidebarThemeLabel">Mode Gelap</span></button>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="main-content">
+
+      <!-- 1. BERANDA -->
+      <section class="screen active" id="screen-home" aria-label="Beranda">
+        <div class="hero-card">
+          <div class="hero-top">
+            <div class="profile-row">
+              <div class="avatar" aria-hidden="true">IH</div>
+              <div>
+                <div class="greeting-small">Selamat datang kembali</div>
+                <div class="greeting-name">Halo, Ihsan</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="hero-icon-btn mobile-only" id="mobileThemeBtn" aria-label="Ganti tema gelap atau terang">
+                <i data-lucide="moon" id="mobileThemeIcon" style="width:20px;height:20px;"></i>
+              </button>
+              <button class="hero-icon-btn" id="notifBtn" aria-label="Notifikasi">
+                <i data-lucide="bell" style="width:20px;height:20px;"></i>
+                <span class="notif-dot" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="balance-label-row">
+            <span>Total Saldo</span>
+            <button class="eye-btn" id="toggleBalanceBtn" aria-label="Sembunyikan atau tampilkan saldo">
+              <i data-lucide="eye" id="toggleBalanceIcon" style="width:16px;height:16px;"></i>
+            </button>
+          </div>
+          <div class="balance-amount tabular" id="homeTotalBalance">Rp 0</div>
+          <div class="balance-meta" id="homeWalletMeta">5 dompet aktif</div>
+
+          <div class="hero-actions">
+            <button class="hero-action-btn" id="homeIncomeBtn">
+              <i data-lucide="arrow-down-left" style="width:18px;height:18px;"></i>
+              <span>Pemasukan</span>
+            </button>
+            <button class="hero-action-btn" id="homeTransferBtn">
+              <i data-lucide="arrow-left-right" style="width:18px;height:18px;"></i>
+              <span>Transfer</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">Aksi Cepat</h2>
+        </div>
+        <div class="quick-grid">
+          <button class="quick-tile" id="qaExpense">
+            <span class="qa-icon-box expense" aria-hidden="true">
+              <i data-lucide="arrow-up-right"></i>
+            </span>
+            <span>Catat Keluar</span>
+          </button>
+          <button class="quick-tile" id="qaBill">
+            <span class="qa-icon-box bill" aria-hidden="true">
+              <i data-lucide="receipt-text"></i>
+            </span>
+            <span>Tagihan</span>
+          </button>
+          <button class="quick-tile" id="qaSaving">
+            <span class="qa-icon-box saving" aria-hidden="true">
+              <i data-lucide="piggy-bank"></i>
+            </span>
+            <span>Tabungan</span>
+          </button>
+          <button class="quick-tile" id="qaTopup">
+            <span class="qa-icon-box topup" aria-hidden="true">
+              <i data-lucide="circle-plus"></i>
+            </span>
+            <span>Top Up</span>
+          </button>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">Transaksi Terbaru</h2>
+          <button class="icon-btn" id="homeFilterShortcut" aria-label="Buka semua transaksi di Riwayat">
+            <i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i>
+          </button>
+        </div>
+        <div class="card" style="padding: 8px 10px;">
+          <div class="tx-list" id="homeRecentList"></div>
+        </div>
+      </section>
+
+      <!-- 2. DOMPET -->
+      <section class="screen" id="screen-wallets" aria-label="Dompet">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Dompet</h1>
+            <p class="page-sub">Kelola seluruh rekening, e-wallet, dan uang tunai</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary" id="walletsTransferBtn">
+              <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i><span>Transfer Antar Dompet</span>
+            </button>
+            <button class="btn btn-primary" id="addWalletBtn">
+              <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Tambah Dompet</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-card">
+          <div class="balance-label-row">Total Aset Bersih</div>
+          <div class="balance-amount tabular" id="walletsTotalNet">Rp 0</div>
+          <div class="balance-meta" id="walletsCountMeta" style="margin-bottom:0;">5 dompet aktif</div>
+        </div>
+
+        <div class="wallet-grid" id="walletGrid"></div>
+      </section>
+
+      <!-- 3. STATISTIK -->
+      <section class="screen" id="screen-stats" aria-label="Statistik">
+        <div class="hero-card">
+          <div class="hero-top" style="margin-bottom: 8px;">
+            <div>
+              <h1 style="font-size:20px;font-weight:800;">Statistik Keuangan</h1>
+              <p style="font-size:12.5px;opacity:0.86;">Klik batang bulan untuk melihat detail laporan</p>
+            </div>
+            <select id="statsPeriodSelect" class="period-select" aria-label="Pilih periode statistik">
+              <option value="6m">6 Bulan Terakhir</option>
+              <option value="year">Tahun Ini</option>
+            </select>
+          </div>
+          <div class="hero-chart-box">
+            <canvas id="monthlyBarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="statsKpiGrid"></div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="chart-head">
+              <h2 class="section-title">Komposisi Kategori</h2>
+              <div class="seg-group" role="tablist">
+                <button class="seg-btn active" data-donut-type="expense">Pengeluaran</button>
+                <button class="seg-btn" data-donut-type="income">Pemasukan</button>
+              </div>
+            </div>
+            <div class="donut-box">
+              <canvas id="donutCategoryChart"></canvas>
+              <div class="donut-center">
+                <span class="donut-center-label" id="donutCenterLabel">Total Keluar</span>
+                <span class="donut-center-val tabular" id="donutCenterVal">Rp 0</span>
+              </div>
+            </div>
+            <div class="donut-legend" id="donutLegend"></div>
+          </div>
+
+          <div class="card">
+            <div class="chart-head">
+              <h2 class="section-title">Tren Saldo &amp; Arus Kas Bersih</h2>
+            </div>
+            <div class="line-box">
+              <canvas id="trendBalanceChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">Top Kategori</h2>
+          <span class="page-sub" id="topCatMonthLabel">Des 2026</span>
+        </div>
+        <div class="card" id="topCategoriesList"></div>
+      </section>
+
+      <!-- 4. RIWAYAT -->
+      <section class="screen" id="screen-history" aria-label="Riwayat">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Riwayat Transaksi</h1>
+            <p class="page-sub">Cari, filter, atau ubah transaksi kamu</p>
+          </div>
+          <button class="btn btn-primary" id="historyAddBtn">
+            <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Catat</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <i data-lucide="search"></i>
+          <input type="search" id="historySearch" class="input search-input" placeholder="Cari transaksi, kategori, atau catatan..." />
+        </div>
+
+        <div class="chips-row" id="historyTypeChips">
+          <button class="chip active" data-type="all">Semua</button>
+          <button class="chip" data-type="income">Pemasukan</button>
+          <button class="chip" data-type="expense">Pengeluaran</button>
+          <button class="chip" data-type="transfer">Transfer</button>
+        </div>
+
+        <div class="filter-grid">
+          <select id="historyCategoryFilter" class="select" aria-label="Filter kategori">
+            <option value="all">Semua Kategori</option>
+          </select>
+          <select id="historyWalletFilter" class="select" aria-label="Filter dompet">
+            <option value="all">Semua Dompet</option>
+          </select>
+          <button class="btn btn-secondary" id="historyResetFilterBtn">
+            <i data-lucide="rotate-ccw" style="width:16px;height:16px;"></i><span>Reset</span>
+          </button>
+        </div>
+
+        <div class="summary-strip" id="historySummaryStrip"></div>
+
+        <div class="card" style="padding: 8px 10px;" id="historyListWrap"></div>
+      </section>
+
+      <!-- 5. PENGATURAN -->
+      <section class="screen" id="screen-settings" aria-label="Pengaturan">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Pengaturan</h1>
+            <p class="page-sub">Tema tampilan &amp; manajemen data lokal</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Mode Gelap (Dark Mode)</div>
+              <div class="setting-desc">Ubah tampilan ke palet gelap yang harmonis</div>
+            </div>
+            <label class="switch" aria-label="Toggle mode gelap">
+              <input type="checkbox" id="settingsThemeToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Sembunyikan Saldo Default</div>
+              <div class="setting-desc">Samarkan nominal Rupiah pada kartu saldo</div>
+            </div>
+            <label class="switch" aria-label="Toggle sembunyikan saldo">
+              <input type="checkbox" id="settingsHideBalanceToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="setting-title">Tema Warna Aplikasi</div>
+          <div class="setting-desc">Pilih aksen warna utama yang sinkron di Light &amp; Dark Mode</div>
+          <div class="theme-grid" id="colorThemeGrid">
+            <button type="button" class="theme-card active" data-select-color-theme="indigo" aria-label="Pilih tema Indigo Classic">
+              <div class="theme-swatch-row">
+                <div class="theme-swatches">
+                  <span class="swatch-pill" style="background:linear-gradient(135deg,#3D4AF5,#6B7FFE);"></span>
+                  <span class="swatch-dot" style="background:#E5E9FF;"></span>
+                </div>
+                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
+              </div>
+              <span class="theme-name">Indigo Classic</span>
+            </button>
+
+            <button type="button" class="theme-card" data-select-color-theme="emerald" aria-label="Pilih tema Emerald Cuan">
+              <div class="theme-swatch-row">
+                <div class="theme-swatches">
+                  <span class="swatch-pill" style="background:linear-gradient(135deg,#0B7A43,#10B981);"></span>
+                  <span class="swatch-dot" style="background:#E6F7ED;"></span>
+                </div>
+                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
+              </div>
+              <span class="theme-name">Emerald Cuan</span>
+            </button>
+
+            <button type="button" class="theme-card" data-select-color-theme="coral" aria-label="Pilih tema Sunset Coral">
+              <div class="theme-swatch-row">
+                <div class="theme-swatches">
+                  <span class="swatch-pill" style="background:linear-gradient(135deg,#C84126,#F97316);"></span>
+                  <span class="swatch-dot" style="background:#FFEBE5;"></span>
+                </div>
+                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
+              </div>
+              <span class="theme-name">Sunset Coral</span>
+            </button>
+
+            <button type="button" class="theme-card" data-select-color-theme="slate" aria-label="Pilih tema Midnight Slate">
+              <div class="theme-swatch-row">
+                <div class="theme-swatches">
+                  <span class="swatch-pill" style="background:linear-gradient(135deg,#0F172A,#334155);"></span>
+                  <span class="swatch-dot" style="background:#E0F2FE;"></span>
+                </div>
+                <span class="theme-check"><i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i></span>
+              </div>
+              <span class="theme-name">Midnight Slate</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="setting-title" style="margin-bottom: 12px;">Manajemen Data</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <button class="btn btn-secondary" id="exportJsonBtn">
+              <i data-lucide="download" style="width:16px;height:16px;"></i><span>Export JSON Backup</span>
+            </button>
+            <button class="btn btn-secondary" id="importJsonBtn">
+              <i data-lucide="upload" style="width:16px;height:16px;"></i><span>Import JSON Backup</span>
+            </button>
+            <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+            <button class="btn btn-danger" id="resetDataBtn">
+              <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Reset Data Dummy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">
+          <strong style="color:var(--text);">Catat Cuan · Prototype Keuangan Pribadi</strong><br />
+          Seluruh data tersimpan lokal di browser kamu menggunakan <code>localStorage</code>.
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button class="bottom-nav-btn active" data-tab="home" data-nav="home" aria-label="Beranda" title="Beranda">
+        <i data-lucide="home"></i>
+      </button>
+      <button class="bottom-nav-btn" data-tab="wallets" data-nav="wallets" aria-label="Dompet" title="Dompet">
+        <i data-lucide="wallet"></i>
+      </button>
+      <button class="bottom-nav-btn" data-tab="stats" data-nav="stats" aria-label="Statistik" title="Statistik">
+        <i data-lucide="bar-chart-2"></i>
+      </button>
+      <button class="bottom-nav-btn" data-tab="history" data-nav="history" aria-label="Riwayat" title="Riwayat">
+        <i data-lucide="history"></i>
+      </button>
+      <button class="bottom-nav-btn" data-tab="settings" data-nav="settings" aria-label="Pengaturan" title="Pengaturan">
+        <i data-lucide="settings"></i>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: TAMBAH / EDIT TRANSAKSI ==================== -->
+  <div class="modal-backdrop" id="txModal" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="txModalTitle">Catat Transaksi</h2>
+        <button class="icon-btn" data-close="txModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <form id="txForm" novalidate>
+        <input type="hidden" id="txId" />
+        <div class="type-tabs">
+          <button type="button" class="type-tab active expense" data-tx-type="expense">Pengeluaran</button>
+          <button type="button" class="type-tab income" data-tx-type="income">Pemasukan</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="txAmount">Nominal (Rp)</label>
+          <input type="number" id="txAmount" class="input tabular" placeholder="Contoh: 50000" min="1" />
+          <div class="form-error" id="txAmountErr">Masukkan nominal lebih dari Rp 0.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="txTitle">Judul Transaksi</label>
+          <input type="text" id="txTitle" class="input" placeholder="Contoh: Makan Siang" />
+          <div class="form-error" id="txTitleErr">Judul transaksi wajib diisi.</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label" for="txCategory">Kategori</label>
+            <select id="txCategory" class="select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="txWallet">Dompet</label>
+            <select id="txWallet" class="select"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="txDate">Tanggal</label>
+          <input type="date" id="txDate" class="input" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="txNote">Catatan (Opsional)</label>
+          <input type="text" id="txNote" class="input" placeholder="Tambahkan catatan singkat..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="txDeleteBtn" style="display:none;">
+            <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Hapus</span>
+          </button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TRANSFER ANTAR DOMPET ==================== -->
+  <div class="modal-backdrop" id="transferModal" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="transferModalTitle">Transfer Antar Dompet</h2>
+        <button class="icon-btn" data-close="transferModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <form id="transferForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="trFrom">Dari Dompet</label>
+          <select id="trFrom" class="select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="trTo">Ke Dompet</label>
+          <select id="trTo" class="select"></select>
+          <div class="form-error" id="trWalletErr">Dompet asal dan tujuan tidak boleh sama.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="trAmount">Nominal Transfer (Rp)</label>
+          <input type="number" id="trAmount" class="input tabular" placeholder="Contoh: 250000" min="1" />
+          <div class="form-error" id="trAmountErr">Masukkan nominal yang valid dan tidak melebihi saldo asal.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="trNote">Catatan (Opsional)</label>
+          <input type="text" id="trNote" class="input" placeholder="Misal: Top Up GoPay mingguan" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="transferModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Kirim Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TAMBAH / EDIT DOMPET ==================== -->
+  <div class="modal-backdrop" id="walletModal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="walletModalTitle">Tambah Dompet</h2>
+        <button class="icon-btn" data-close="walletModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <form id="walletForm" novalidate>
+        <input type="hidden" id="wId" />
+        <div class="form-group">
+          <label class="form-label" for="wName">Nama Dompet</label>
+          <input type="text" id="wName" class="input" placeholder="Contoh: BCA / GoPay / Tunai" />
+          <div class="form-error" id="wNameErr">Nama dompet wajib diisi.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="wType">Jenis</label>
+          <select id="wType" class="select">
+            <option value="Bank">Bank</option>
+            <option value="E-Wallet">E-Wallet</option>
+            <option value="Tunai">Tunai</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="wAccount">Nomor Rekening / Akun</label>
+          <input type="text" id="wAccount" class="input" placeholder="Contoh: •••• 4821" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="wInitial">Saldo Awal (Rp)</label>
+          <input type="number" id="wInitial" class="input tabular" placeholder="0" min="0" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="wDeleteBtn" style="display:none;">
+            <i data-lucide="trash-2" style="width:16px;height:16px;"></i><span>Hapus</span>
+          </button>
+          <button type="submit" class="btn btn-primary">Simpan Dompet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: KONFIRMASI RESET ==================== -->
+  <div class="modal-backdrop" id="confirmResetModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Reset Data Dummy?</h2>
+        <button class="icon-btn" data-close="confirmResetModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <p style="font-size:14px;color:var(--text-muted);">
+        Seluruh transaksi dan dompet yang telah diubah akan dikembalikan ke data dummy awal.
+      </p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="confirmResetModal">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirmResetYesBtn">Ya, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NOTIFIKASI ==================== -->
+  <div class="modal-backdrop" id="notifModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Notifikasi</h2>
+        <button class="icon-btn" data-close="notifModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
+        <div style="padding:12px;border-radius:12px;background:var(--surface-muted);">
+          <strong>Tagihan Listrik &amp; WiFi</strong><br />
+          <span style="color:var(--text-muted);">Pembayaran Desember telah tercatat dari BCA.</span>
+        </div>
+        <div style="padding:12px;border-radius:12px;background:var(--surface-muted);">
+          <strong>Laporan Keuangan Desember Siap</strong><br />
+          <span style="color:var(--text-muted);">Buka tab Statistik untuk melihat diagram arus kas dan rasio tabungan.</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="notifModal">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
