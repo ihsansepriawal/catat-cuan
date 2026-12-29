@@ -785,7 +785,16 @@
       font-weight: 700;
     }
     #screen-home #homeIncomeBtn:hover { background: #F5F7FF; }
-    #screen-home .balance-amount { overflow-wrap: anywhere; }
+    #screen-home .balance-amount {
+      font-size: clamp(2.1rem, 8.8vw, 2.75rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      margin: 8px 0 6px;
+    }
 
     .hero-top {
       display: flex;
@@ -866,7 +875,7 @@
     .hero-trend-row {
       display: flex;
       justify-content: flex-end;
-      margin-top: 12px;
+      margin-top: 4px;
     }
     .balance-trend-pill {
       display: inline-flex;
@@ -887,7 +896,7 @@
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.2);
       overflow: hidden;
-      margin: 6px 0 16px;
+      margin: 6px 0 12px;
     }
     .hero-progress-fill {
       width: 0;
