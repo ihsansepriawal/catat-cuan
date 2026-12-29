@@ -1411,9 +1411,10 @@
     }
 
     function randomWebAuthnBytes(length = 32) {
-      const bytes = new Uint8Array(length);
-      window.crypto.getRandomValues(bytes);
-      return bytes;
+      if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') {
+        throw new Error('Secure random number generation is unavailable');
+      }
+      return window.crypto.getRandomValues(new Uint8Array(length));
     }
 
     function encodeBase64Url(buffer) {
@@ -1424,43 +1425,47 @@
     }
 
     function decodeBase64Url(value) {
+      if (typeof value !== 'string' || !value) throw new TypeError('Credential ID is empty or invalid');
       const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
       const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
       return Uint8Array.from(binary, character => character.charCodeAt(0));
     }
 
     async function enableBiometricAuth() {
+      const toggle = document.getElementById('biometricToggle');
+      const previousSettings = state?.settings ? { ...state.settings } : null;
       if (window.isSecureContext === false) {
         showToast('Biometrik membutuhkan HTTPS', 'warning');
         return false;
       }
-      if (!window.PublicKeyCredential || typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function'
-        || !navigator.credentials?.create) {
+      if (!window.PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.create !== 'function') {
         showToast('Biometrik tidak tersedia di perangkat ini', 'warning');
         return false;
       }
       try {
+        if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') throw new Error('Secure random number generation is unavailable');
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const displayName = typeof state?.userName === 'string' ? state.userName.trim() : '';
         const creation = navigator.credentials.create({ publicKey: {
-          challenge: randomWebAuthnBytes(32),
+          challenge,
           rp: { name: 'Catat Cuan' },
-          user: { id: randomWebAuthnBytes(16), name: 'catat-cuan-user', displayName: (state.userName || '').trim() || 'Pengguna Catat Cuan' },
+          user: { id: userId, name: 'catat-cuan-user', displayName: displayName || 'Pengguna Catat Cuan' },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           timeout: 60000,
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred', residentKey: 'discouraged' },
           attestation: 'none'
         } });
         const credential = await creation;
-        if (!credential || !credential.rawId || credential.rawId.byteLength === 0) throw new Error('WebAuthn did not return a credential');
-        const credentialId = encodeBase64Url(credential.rawId);
+        if (!credential || !credential.rawId) throw new Error('WebAuthn did not return a credential');
+        const credentialBytes = new Uint8Array(credential.rawId);
+        if (!credentialBytes.byteLength) throw new Error('WebAuthn returned an empty credential ID');
+        const credentialId = encodeBase64Url(credentialBytes);
         if (!isValidBiometricCredentialId(credentialId)) throw new Error('WebAuthn returned an invalid credential ID');
         state.settings.biometricCredentialId = credentialId;
         state.settings.biometricEnabled = true;
         if (!(await saveState())) {
-          state.settings.biometricEnabled = false;
-          state.settings.biometricCredentialId = '';
-          await saveState();
-          document.getElementById('biometricToggle').checked = false;
-          syncBiometricSettingsUI();
+          if (previousSettings) state.settings = previousSettings;
           showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.', 'warning');
           return false;
         }
@@ -1469,47 +1474,38 @@
         showToast('Biometrik berhasil diaktifkan');
         return true;
       } catch (err) {
-        console.warn('WebAuthn error:', err);
-        state.settings.biometricEnabled = false;
-        state.settings.biometricCredentialId = '';
-        await saveState();
-        document.getElementById('biometricToggle').checked = false;
-        syncBiometricSettingsUI();
-        let message;
-        switch (err?.name) {
-          case 'NotAllowedError':
-            message = 'Biometrik dibatalkan atau waktu habis.';
-            break;
-          case 'SecurityError':
-            message = `Biometrik gagal: domain tidak sesuai (${window.location.hostname}).`;
-            break;
-          case 'NotSupportedError':
-            message = 'Perangkat/browser ini belum mendukung biometrik WebAuthn.';
-            break;
-          case 'InvalidStateError':
-            message = 'Biometrik sudah terdaftar di perangkat ini.';
-            break;
-          default:
-            message = `Biometrik gagal: ${err?.name || 'Error'}`;
-        }
-        showToast(message, 'warning');
+        console.warn('WebAuthn error:', err?.name, err?.message, err);
+        if (previousSettings) state.settings = previousSettings;
+        try { await saveState(); } catch (saveErr) { console.warn('Biometric rollback save failed:', saveErr); }
+        if (toggle) toggle.checked = false;
+        const detail = typeof err?.message === 'string' && err.message ? ` - ${err.message.slice(0, 80)}` : '';
+        showToast(`Biometrik gagal: ${err?.name || 'Error'}${detail}`, 'warning');
         return false;
+      } finally {
+        if (toggle) toggle.disabled = false;
+        syncBiometricSettingsUI();
       }
     }
 
     async function authenticateBiometric() {
-      if (!await isBiometricSupported() || !navigator.credentials?.get || !state.settings.biometricCredentialId) {
+      if (!window.PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.get !== 'function'
+        || !isValidBiometricCredentialId(state.settings.biometricCredentialId)) {
         document.getElementById('pinLockError').textContent = 'Biometrik tidak tersedia. Gunakan PIN.';
         document.getElementById('pinLockError').hidden = false;
         return;
       }
       try {
-        const assertion = await navigator.credentials.get({ publicKey: {
-          challenge: randomWebAuthnBytes(),
-          allowCredentials: [{ type: 'public-key', id: decodeBase64Url(state.settings.biometricCredentialId), transports: ['internal'] }],
+        if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') throw new Error('Secure random number generation is unavailable');
+        const credentialId = decodeBase64Url(state.settings.biometricCredentialId);
+        if (!(credentialId instanceof Uint8Array) || !credentialId.byteLength) throw new TypeError('Credential ID is invalid');
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const assertionRequest = navigator.credentials.get({ publicKey: {
+          challenge,
+          allowCredentials: [{ type: 'public-key', id: credentialId, transports: ['internal'] }],
           userVerification: 'required',
           timeout: 60000
         } });
+        const assertion = await assertionRequest;
         if (assertion) {
           clearTimeout(pinErrorTimer);
           pinErrorTimer = null;
@@ -2359,10 +2355,15 @@
     async function registerServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       try {
-        const registration = await navigator.serviceWorker.register('./sw.js');
+        const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
         if (navigator.onLine && typeof registration.update === 'function') {
           try { await registration.update(); } catch (err) {}
         }
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && navigator.onLine && typeof registration.update === 'function') {
+            registration.update().catch(() => {});
+          }
+        });
       } catch (err) {
         console.error('Gagal mendaftarkan Service Worker:', err);
       }
