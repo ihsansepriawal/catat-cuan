@@ -1,80 +1,90 @@
 # Catat Cuan
 
-**Pencatat keuangan pribadi berbasis web (PWA) — cepat, offline-first, dan 100% lokal di perangkatmu.**
-
-## Kenapa Catat Cuan?
-
-* **Tanpa server, tanpa akun:** Seluruh data transaksi, dompet, dan pengaturan disimpan langsung di perangkat.
-* **Siap dipakai offline:** Berjalan sebagai Progressive Web App (PWA) lewat Service Worker.
-* **Ringan & responsif:** Dirancang khusus untuk layar ponsel (`360px–430px` termasuk `safe-area` iOS) hingga desktop (`1280px+`).
-* **Privasi berlapis:** Dilengkapi PIN 6 digit (hash `SHA-256`), biometrik perangkat, Kunci Otomatis, dan mode sembunyikan saldo.
+**Catat Cuan** adalah aplikasi pencatatan keuangan pribadi berbasis **Progressive Web App (PWA)** yang ringan, cepat, *offline-first*, dan mendukung penyimpanan lokal langsung di perangkat pengguna menggunakan **IndexedDB**.
 
 ## Fitur Utama
 
-| Area | Fitur |
-| :--- | :--- |
-| **Beranda** | Total saldo, ringkasan arus kas, badge tren periode berjalan, dan transaksi terbaru. |
-| **Dompet** | Kelola banyak sumber dana (tunai, bank, e-wallet) dan transfer antar dompet. |
-| **Riwayat** | Daftar transaksi lengkap dengan ringkasan masuk/keluar, pencarian, dan filter. |
-| **Statistik** | Kartu grafik flat minimalis dengan *segmented toggle* (`6 Bln` / `1 Thn`), sumbu Y ringkas, *tooltip* saldo bersih (`+`/`-`) per bulan aktif, dan rekap per kategori. |
-| **Siklus & Kategori** | Atur tanggal awal buku kas (tgl `1–28`) sesuai jadwal gajian, plus modal tambah/hapus kategori yang lapang dan rapi. |
-| **Backup Data** | Export dan Import seluruh data dalam format `.json` dengan tata letak tombol 50:50 responsif, serta opsi reset aplikasi. |
+* **Beranda (Compact & Balanced)**
 
-## Keamanan & Tampilan
+  * Header profil kompak dengan tombol ganti mode tema dan notifikasi.
 
-### Privasi & Kunci Aplikasi
+  * **Hero Card Total Saldo** lengkap dengan tombol sembunyikan saldo, ringkasan dompet aktif, indikator tren bulanan, serta akses cepat **Pengeluaran** (kiri) dan **Pemasukan** (kanan).
 
-* **PIN 6 Digit:** Layar kunci *circular keypad* dengan auto-submit. PIN tidak disimpan sebagai teks mentah, melainkan hash `SHA-256`.
-* **Biometrik (WebAuthn):** Buka aplikasi dengan sidik jari, Face ID, atau Windows Hello (dengan PIN sebagai *fallback*).
-* **Kunci Otomatis:** Opsi mengunci ulang saat tab di-*minimize* atau di-refresh. Jika dimatikan, dashboard tetap terbuka meski halaman dimuat ulang.
-* **Sembunyikan Saldo:** Satu klik tombol mata atau toggle di Pengaturan untuk menyamarkan seluruh nominal secara sinkron di semua tab (termasuk *tooltip* grafik Statistik).
+  * Grid **Aksi Cepat** 4 kolom (**Transfer**, **Tagihan**, **Tabungan**, dan **Top Up**).
 
-### Desain & Interaksi
+  * Strip horizontal **Dompet Saya** bergaya *Mini Fintech Card Slides* (`scroll-snap`, ikon tipe dompet, nomor akun tersamarkan `••••`, dan nominal saldo penuh).
 
-* **Light & Dark Mode** dengan **4 Warna Aksen** (`Indigo`, `Rose`, `Sunset`, `Midnight`) dalam baris kartu *inline* ringkas yang ikut menyelaraskan warna *status bar* (`theme-color`) dan warna grafik.
-* **Micro-interactions 60fps:** Transisi antar tab, *press scale*, animasi *count-up* nominal, dan *haptic feedback* (`navigator.vibrate`) dengan dukungan `prefers-reduced-motion`.
-* **Ikon Konsisten:** Menggunakan Lucide Icons (outline).
+  * **Transaksi Terbaru (Grouped by Date)** yang terkelompok rapi per tanggal (`Hari Ini — ...`, `Kemarin — ...`, `DD MMM`) dilengkapi *badge pill* nama dompet.
 
-## Tech Stack
+* **Manajemen Dompet & Transaksi**
 
-* **Core:** HTML5, CSS3 (Custom Properties), Vanilla JavaScript (ES6+)
-* **Penyimpanan:** IndexedDB & LocalStorage
-* **Keamanan:** Web Crypto API (`SHA-256`) & WebAuthn API
-* **PWA:** Web App Manifest & Service Worker
+  * Mendukung kategori **Bank**, **E-Wallet**, dan **Tunai**.
+
+  * Pencatatan **Pemasukan**, **Pengeluaran**, dan **Transfer** antar dompet.
+
+  * **Input Nominal Format Mata Uang Otomatis** (`35000` otomatis menjadi `35.000`) dengan keypad numerik di perangkat mobile, sementara data tetap disimpan sebagai angka murni (`number`) di IndexedDB.
+
+* **Statistik & Riwayat**
+
+  * Ringkasan arus kas bulanan, grafik statistik, dan riwayat transaksi lengkap dengan filter.
+
+* **Keamanan & Privasi**
+
+  * Kunci aplikasi menggunakan **PIN 6 digit**, opsi **Kunci Otomatis**, dan fallback **Biometrik (WebAuthn)**.
+
+  * Data tersimpan lokal di browser/perangkat (tanpa server eksternal).
+
+  * Fitur **Export / Import Backup JSON** dan **Hapus Data Aplikasi** (otomatis mengarahkan ke halaman **Setup Awal** layar penuh).
+
+* **Tampilan & Pengalaman Pengguna (UX)**
+
+  * Mendukung **Light & Dark Mode** dengan **4 tema warna aksen** (*Indigo*, *Rose*, *Sunset*, dan *Midnight*).
+
+  * Navigasi bawah (`.bottom-nav`) dengan indikator kapsul geser halus (*sliding pill indicator*).
+
+  * Notifikasi toast **Compact Pill** flat minimalis di tengah atas yang selalu tampil di depan modal/overlay.
+
+  * Halaman **Setup Awal** *full-screen* (non-modal) yang bersih.
+
+## Teknologi
+
+* **Frontend:** HTML5, CSS3 (Custom Properties / Flat Minimalist UI), Vanilla JavaScript
+
+* **Penyimpanan:** IndexedDB (`local-first`)
+
+* **PWA:** Service Worker (`sw.js`) dengan *cache busting* otomatis (`updateViaCache: 'none'`, versioning `CACHE_NAME` & query string `?v=`)
+
+* **Keamanan:** WebAuthn API (Biometrik) & PIN 6-digit
+
 * **Ikon:** Lucide Icons
 
-## Struktur Proyek
+## Cara Menggunakan Secara Lokal
 
-```text
-├── index.html      # Struktur halaman, navigasi, modal, dan overlay PIN
-├── styles.css      # Desain flat minimalis, 4 tema warna, dan animasi
-├── app.js          # State management, CRUD, chart dinamis, hideBalance, PIN, dan WebAuthn
-├── manifest.json   # Konfigurasi instalasi PWA
-└── sw.js           # Service Worker untuk caching offline
-```
+1. *Clone* repositori ini:
 
-## Cara Menjalankan Lokal
+   ```
+   git clone <url-repo-kamu>
+   cd <nama-folder-repo>
+   
+   ```
 
-Service Worker dan WebAuthn membutuhkan `localhost` atau `HTTPS`. Jangan membuka `index.html` langsung lewat `file://`.
+2. Jalankan dengan server lokal (diperlukan agar Service Worker dan WebAuthn berjalan normal), misalnya menggunakan ekstensi **Live Server** di VS Code atau:
 
-```bash
-# Menggunakan Python
-python -m http.server 8080
+   ```
+   npx serve .
+   
+   ```
 
-# Atau menggunakan Node.js
-npx serve .
-```
+3. Buka di browser, lalu lengkapi halaman **Setup Awal** atau gunakan fitur **Import Backup JSON** untuk langsung memuat data.
 
-Lalu buka **`http://localhost:8080`** di browser.
+## Struktur File Utama
 
-### Instalasi di HP / Desktop
+* `index.html` — Struktur halaman, navigasi, modal, dan form Setup Awal.
 
-* **Android / Desktop (Chrome, Edge):** Buka lewat HTTPS, lalu klik **Install** dari address bar atau menu browser.
-* **iOS (Safari):** Ketuk **Share** → **Add to Home Screen**.
+* `styles.css` — Tema Light/Dark, 4 palet warna aksen, layout responsif mobile-first, dan animasi transisi.
 
-## Catatan Keamanan
+* `app.js` — Logika aplikasi, rendering UI, IndexedDB, WebAuthn, format mata uang, dan manajemen state.
 
-* Aplikasi tidak mengirim data keuangan atau biometrik ke server mana pun.
-* Verifikasi biometrik ditangani sepenuhnya oleh sistem operasi perangkat.
-* Implementasi WebAuthn sisi klien ditujukan sebagai **kunci privasi lokal**, bukan autentikasi kelas perbankan.
-* Lakukan **Export JSON** secara berkala sebelum menghapus cache browser atau berganti perangkat.
+* `sw.js` — Service Worker untuk dukungan offline dan pembaruan cache.
+
+* `catat-cuan-dummy.json` — *(Opsional)* Data contoh untuk mencoba tampilan aplikasi.
