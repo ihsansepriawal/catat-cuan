@@ -1595,9 +1595,6 @@
     .pin-lock-indicators span.is-filled { border-color: var(--accent); background: var(--accent); }
     .pin-lock-indicators.is-error span { border-color: var(--danger); }
     .pin-lock-indicators.is-error span.is-filled { background: var(--danger); }
-    .pin-setup-dots { display: flex; gap: 8px; margin-top: 9px; }
-    .pin-setup-dots span { width: 9px; height: 9px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); }
-    .pin-setup-dots span.is-filled { border-color: var(--accent); background: var(--accent); }
     .pin-lock-indicators.is-shaking { animation: pinShake 350ms ease-in-out; }
     @keyframes pinShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
     .pin-lock-error { min-height: 18px; margin: 2px 0 8px; color: var(--danger); font-size: 13px; font-weight: 700; }
@@ -1611,8 +1608,12 @@
     #pinBiometricBtn[hidden] { display: inline-flex !important; visibility: hidden; pointer-events: none; }
     .pin-forgot-link { min-height: 38px; padding: 4px 12px; color: var(--text-muted); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
     .pin-forgot-link:active { color: var(--accent); }
-    .pin-forgot-modal { z-index: 10000; }
-    #deleteAllDataModal.pin-forgot-confirm { z-index: 10001; }
+    .pin-forgot-modal { z-index: 10000; pointer-events: auto; }
+    .pin-forgot-modal.open { position: fixed; inset: 0; display: flex; z-index: 10000; pointer-events: auto; }
+    .pin-forgot-modal .modal-sheet { pointer-events: auto; }
+    #deleteAllDataModal.pin-forgot-confirm { z-index: 10001; pointer-events: auto; }
+    #deleteAllDataModal.pin-forgot-confirm.open { position: fixed; inset: 0; display: flex; z-index: 10001; pointer-events: auto; }
+    #deleteAllDataModal.pin-forgot-confirm .modal-sheet { pointer-events: auto; }
     .pin-forgot-copy { margin-bottom: 18px; line-height: 1.55; }
     .pin-forgot-actions { flex-direction: column; }
     .pin-forgot-actions .btn { width: 100%; }
@@ -1827,20 +1828,47 @@
     }
     #pinSetupModal .modal-footer,
     #pinSetupModal .modal-footer .btn { flex-shrink: 0; }
+    #pinSetupModal .modal-sheet { background: var(--surface); border: 1px solid var(--border); }
+    .pin-step-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -2px 0 16px; color: var(--text-muted); font-size: 12px; font-weight: 700; }
+    .pin-step-progress[hidden] { display: none !important; }
+    .pin-step-progress-dots { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .pin-step-progress-dots i { width: 8px; height: 8px; border-radius: 999px; background: var(--border); transition: width 140ms ease, background-color 140ms ease; }
+    .pin-step-progress-dots i.is-complete { background: var(--accent); }
+    .pin-step-progress-dots i.is-active { width: 18px; background: var(--accent); }
+    .pin-step-field { margin-bottom: 0; }
+    .pin-step-entry { position: relative; width: 100%; }
+    .pin-step-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .pin-step-boxes > span { height: 48px; min-width: 0; display: grid; place-items: center; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); transition: border-color 120ms ease, box-shadow 120ms ease; }
+    .pin-step-boxes > span.is-active { border-color: var(--accent); }
+    .pin-step-boxes > span.is-filled { border-color: var(--accent); }
+    .pin-step-boxes > span.is-filled::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .pin-step-entry:focus-within .pin-step-boxes > span.is-active { box-shadow: 0 0 0 2px var(--accent-tint); }
+    .pin-step-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; color: transparent; caret-color: transparent; border: 0; background: transparent; }
+    .pin-step-help { min-height: 18px; margin-top: 8px; color: var(--text-muted); font-size: 11.5px; }
+    .pin-step-footer [hidden] { display: none !important; }
+    .pin-step-boxes.shake { animation: pinStepShake 300ms ease-in-out; }
+    @keyframes pinStepShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
     @media (max-width: 480px) {
-      #pinSetupModal { align-items: flex-start; padding: 12px 12px calc(16px + var(--keyboard-offset, 0px) + env(safe-area-inset-bottom)); }
+      #pinSetupModal {
+        align-items: flex-end;
+        justify-content: center;
+        padding: 16px 12px calc(12px + var(--keyboard-offset, 0px) + env(safe-area-inset-bottom));
+      }
+      #pinSetupModal:not(.open) { display: none; }
+      #pinSetupModal.open { display: flex; }
       #pinSetupModal .modal-sheet {
+        width: 100%;
         max-height: calc(var(--vv-height, 100dvh) - 24px);
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
         margin: 0 auto;
         padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+        animation: none;
       }
       #pinSetupModal .modal-header { margin-bottom: 10px; }
       #pinSetupModal .form-group { margin-bottom: 9px; }
       #pinSetupModal .form-label { margin-bottom: 4px; }
-      #pinSetupModal .pin-setup-dots { margin-top: 6px; }
       #pinSetupModal .modal-footer { margin-top: 12px; }
     }
 

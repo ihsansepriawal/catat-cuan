@@ -433,22 +433,27 @@
       <div class="modal-sheet">
         <div class="modal-header"><h2 class="modal-title" id="pinModalTitle">Atur PIN</h2><button type="button" class="icon-btn" data-close="pinSetupModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
         <form id="pinSetupForm" novalidate>
-          <div class="form-group"><label class="form-label" id="pinPrimaryLabel" for="pinPrimaryInput">PIN baru (6 digit)</label><input class="input tabular" id="pinPrimaryInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" /><div class="pin-setup-dots" aria-label="Indikator PIN baru"><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span><span data-pin-setup-dot></span></div></div>
-          <div class="form-group" id="pinConfirmGroup"><label class="form-label" for="pinConfirmInput">Konfirmasi PIN (6 digit)</label><input class="input tabular" id="pinConfirmInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" /></div>
-          <p class="form-error" id="pinModalError" role="alert"></p>
-          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="pinSetupModal"><i data-lucide="x"></i><span>Batal</span></button><button type="submit" class="btn btn-primary"><i data-lucide="check"></i><span id="pinModalSubmitLabel">Simpan PIN</span></button></div>
+          <div class="pin-step-progress" id="pinStepProgress">
+            <span id="pinStepText">Langkah 1 dari 2: Buat PIN</span>
+            <span class="pin-step-progress-dots" aria-hidden="true"><i data-pin-step-dot></i><i data-pin-step-dot></i></span>
+          </div>
+          <div class="pin-step-field">
+            <label class="form-label" id="pinPrimaryLabel" for="pinPrimaryInput">Masukkan PIN baru (6 digit)</label>
+            <div class="pin-step-entry" id="pinStepEntry">
+              <div class="pin-step-boxes" id="pinStepBoxes" aria-hidden="true"><span data-pin-box></span><span data-pin-box></span><span data-pin-box></span><span data-pin-box></span><span data-pin-box></span><span data-pin-box></span></div>
+              <input id="pinPrimaryInput" class="pin-step-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="PIN 6 digit" />
+            </div>
+            <p class="pin-step-help" id="pinStepHelp">Pilih 6 angka untuk PIN kamu.</p>
+            <p class="form-error" id="pinModalError" role="alert" aria-live="polite"></p>
+          </div>
+          <div class="modal-footer pin-step-footer">
+            <button type="button" class="btn btn-secondary" id="pinStepCancel" data-close="pinSetupModal"><i data-lucide="x"></i><span>Batal</span></button>
+            <button type="button" class="btn btn-secondary" id="pinStepBack" hidden><i data-lucide="arrow-left"></i><span>Kembali</span></button>
+            <button type="button" class="btn btn-primary" id="pinStepNext"><span>Lanjut</span><i data-lucide="arrow-right"></i></button>
+            <button type="submit" class="btn btn-primary" id="pinStepSave" hidden><i data-lucide="check"></i><span>Simpan PIN</span></button>
+            <button type="submit" class="btn btn-primary" id="pinVerifySubmit" hidden><i data-lucide="check"></i><span>Verifikasi</span></button>
+          </div>
         </form>
-      </div>
-    </div>
-
-    <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
-      <div class="modal-sheet">
-        <div class="modal-header"><h2 class="modal-title" id="forgotPinTitle">Lupa PIN?</h2><button type="button" class="icon-btn" data-close="forgotPinModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-        <p class="page-sub pin-forgot-copy">PIN disimpan hanya di perangkat ini. Kamu bisa menghapus PIN untuk membuka dashboard, atau melanjutkan ke konfirmasi reset seluruh data aplikasi.</p>
-        <div class="modal-footer pin-forgot-actions">
-          <button type="button" class="btn btn-secondary" id="resetPinOnlyBtn"><i data-lucide="unlock-keyhole"></i><span>Reset PIN saja</span></button>
-          <button type="button" class="btn btn-danger" id="resetDataFromPinBtn"><i data-lucide="trash-2"></i><span>Reset data aplikasi</span></button>
-        </div>
       </div>
     </div>
 
@@ -656,21 +661,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: HAPUS SEMUA DATA ==================== -->
-  <div class="modal-backdrop" id="deleteAllDataModal" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h2 class="modal-title">Hapus Semua Data?</h2>
-        <button class="icon-btn" data-close="deleteAllDataModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
-      </div>
-      <p style="font-size:14px;color:var(--text-muted);">Semua dompet, transaksi, dan nama pengguna akan dihapus. Setup Awal akan muncul kembali.</p>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal"><i data-lucide="x"></i><span>Batal</span></button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Semua</span></button>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== MODAL: NOTIFIKASI ==================== -->
   <div class="modal-backdrop" id="notifModal" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -718,5 +708,30 @@
   </div>
 
   <script src="app.js?v=3" defer></script>
+
+  <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2 class="modal-title" id="forgotPinTitle">Lupa PIN?</h2><button type="button" class="icon-btn" data-close="forgotPinModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <p class="page-sub pin-forgot-copy">PIN disimpan hanya di perangkat ini. Kamu bisa menghapus PIN untuk membuka dashboard, atau melanjutkan ke konfirmasi reset seluruh data aplikasi.</p>
+      <div class="modal-footer pin-forgot-actions">
+        <button type="button" class="btn btn-secondary" id="resetPinOnlyBtn"><i data-lucide="unlock-keyhole"></i><span>Reset PIN saja</span></button>
+        <button type="button" class="btn btn-danger" id="resetDataFromPinBtn"><i data-lucide="trash-2"></i><span>Reset data aplikasi</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="deleteAllDataModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Hapus Semua Data?</h2>
+        <button class="icon-btn" data-close="deleteAllDataModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <p style="font-size:14px;color:var(--text-muted);">Semua dompet, transaksi, dan nama pengguna akan dihapus. Setup Awal akan muncul kembali.</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal"><i data-lucide="x"></i><span>Batal</span></button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Semua</span></button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

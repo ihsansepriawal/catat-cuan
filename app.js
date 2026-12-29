@@ -29,6 +29,11 @@
       };
     }
 
+    function isValidBiometricCredentialId(value) {
+      if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
+      try { return decodeBase64Url(value).byteLength > 0; } catch (err) { return false; }
+    }
+
     function normalizeStateSettings(nextState) {
       const defaults = createDefaultSettings();
       const saved = nextState.settings || {};
@@ -36,6 +41,9 @@
       nextState.colorTheme = migrateAccentTheme(nextState.colorTheme);
       if (saved.theme === 'emerald') nextState.colorTheme = 'rose';
       const pinEnabled = saved.pinEnabled === true && !!saved.pinHash;
+      const biometricCredentialId = typeof saved.biometricCredentialId === 'string' && isValidBiometricCredentialId(saved.biometricCredentialId)
+        ? saved.biometricCredentialId
+        : '';
       nextState.settings = {
         ...defaults,
         cycleStartDay: Math.min(28, Math.max(1, Number(saved.cycleStartDay) || 1)),
@@ -43,8 +51,8 @@
         pinHash: typeof saved.pinHash === 'string' ? saved.pinHash : '',
         pinLength: saved.pinHash ? PIN_LENGTH : 0,
         autoLockEnabled: saved.autoLockEnabled === undefined ? pinEnabled : saved.autoLockEnabled === true && pinEnabled,
-        biometricCredentialId: typeof saved.biometricCredentialId === 'string' ? saved.biometricCredentialId : '',
-        biometricEnabled: saved.biometricEnabled === true && typeof saved.biometricCredentialId === 'string' && !!saved.biometricCredentialId,
+        biometricCredentialId,
+        biometricEnabled: pinEnabled && saved.biometricEnabled === true && !!biometricCredentialId,
         categories: {
           income: Array.isArray(categories.income) ? categories.income : defaults.categories.income,
           expense: Array.isArray(categories.expense) ? categories.expense : defaults.categories.expense
@@ -142,6 +150,8 @@
     let txModalType = 'expense';
     let historyType = 'all';
     let pinFlow = 'setup';
+    let pinStep = 1;
+    let draftPin = '';
     let pinBuffer = '';
     let pinErrorTimer = null;
     let pinVerifyInFlight = false;
@@ -451,11 +461,17 @@
       return map[tx.category] || 'arrow-up-right';
     }
 
-    function showToast(message) {
+    function showToast(message, type = 'success') {
       const wrap = document.getElementById('toastWrap');
       const el = document.createElement('div');
+      const toastKinds = {
+        success: { icon: 'check-circle-2', color: 'var(--success)' },
+        info: { icon: 'info', color: 'var(--accent)' },
+        warning: { icon: 'triangle-alert', color: 'var(--warning)' }
+      };
+      const appearance = toastKinds[type] || toastKinds.success;
       el.className = 'toast';
-      el.innerHTML = `<i data-lucide="check-circle-2" style="width:18px;height:18px;color:#22C55E;flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
+      el.innerHTML = `<i data-lucide="${appearance.icon}" style="width:18px;height:18px;color:${appearance.color};flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
       wrap.appendChild(el);
       if (window.lucide) lucide.createIcons({ root: el });
       setTimeout(() => el.remove(), 2600);
@@ -1075,6 +1091,25 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function syncBiometricSettingsUI() {
+      const biometricToggle = document.getElementById('biometricToggle');
+      const hasPin = !!state.settings.pinEnabled && !!state.settings.pinHash;
+      const hasValidCredential = isValidBiometricCredentialId(state.settings.biometricCredentialId);
+      if (state.settings.biometricEnabled && (!hasPin || !hasValidCredential)) {
+        state.settings.biometricEnabled = false;
+        state.settings.biometricCredentialId = '';
+        saveState();
+      }
+      const biometricActive = hasPin && state.settings.biometricEnabled && hasValidCredential;
+      biometricToggle.disabled = !biometricPlatformAvailable;
+      biometricToggle.checked = biometricActive && biometricPlatformAvailable;
+      document.getElementById('biometricStatus').textContent = !biometricPlatformAvailable
+        ? 'Tidak didukung'
+        : (!state.settings.pinEnabled || !state.settings.pinHash
+          ? 'Butuh PIN'
+          : (biometricActive ? 'Aktif' : 'Nonaktif'));
+    }
+
     function renderAll() {
       balanceCountUpGeneration++;
       document.getElementById('settingsUserName').value = state.userName || '';
@@ -1086,14 +1121,7 @@
       document.getElementById('settingsPinToggle').checked = state.settings.pinEnabled;
       document.getElementById('settingsThemeStatus').textContent = state.theme === 'dark' ? 'Aktif' : 'Terang';
       document.getElementById('settingsPinStatus').textContent = state.settings.pinEnabled ? 'Aktif' : 'Nonaktif';
-      const biometricToggle = document.getElementById('biometricToggle');
-      biometricToggle.disabled = !biometricPlatformAvailable;
-      biometricToggle.checked = !!state.settings.biometricEnabled && biometricPlatformAvailable;
-      document.getElementById('biometricStatus').textContent = !biometricPlatformAvailable
-        ? 'Tidak didukung'
-        : (!state.settings.pinEnabled || !state.settings.pinHash
-          ? 'Butuh PIN'
-          : (state.settings.biometricEnabled ? 'Aktif' : 'Nonaktif'));
+      syncBiometricSettingsUI();
       document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
       document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
         button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
@@ -1125,8 +1153,9 @@
       const modal = document.getElementById('pinSetupModal');
       const viewport = window.visualViewport;
       if (!modal || !viewport) return;
+      const kbOffset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       modal.style.setProperty('--vv-height', `${viewport.height}px`);
-      modal.style.setProperty('--keyboard-offset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      modal.style.setProperty('--keyboard-offset', `${kbOffset}px`);
     }
 
     function startPinModalViewportSync() {
@@ -1154,9 +1183,34 @@
       }
     }
 
+    function syncRecoveryModalAccessibility() {
+      const lockOverlay = document.getElementById('pinLockOverlay');
+      const forgotOpen = document.getElementById('forgotPinModal').classList.contains('open');
+      const deleteModal = document.getElementById('deleteAllDataModal');
+      const deleteConfirmOpen = deleteModal.classList.contains('open') && deleteModal.classList.contains('pin-forgot-confirm');
+      if (!lockOverlay.hidden && (forgotOpen || deleteConfirmOpen)) {
+        lockOverlay.setAttribute('aria-hidden', 'true');
+        lockOverlay.style.pointerEvents = 'none';
+      } else {
+        lockOverlay.removeAttribute('aria-hidden');
+        lockOverlay.style.removeProperty('pointer-events');
+      }
+    }
+
     function openModal(id) {
       document.getElementById(id).classList.add('open');
-      if (id === 'pinSetupModal') startPinModalViewportSync();
+      if (id === 'pinSetupModal') {
+        pinStep = 1;
+        draftPin = '';
+        document.getElementById('pinPrimaryInput').value = '';
+        renderPinSetupStep();
+        updatePinSetupDisplay();
+        startPinModalViewportSync();
+      }
+      syncRecoveryModalAccessibility();
+      if ((id === 'forgotPinModal' || id === 'deleteAllDataModal') && !document.getElementById('pinLockOverlay').hidden) {
+        document.querySelector(`#${id} .modal-sheet button:not([hidden])`)?.focus();
+      }
       if (window.lucide) lucide.createIcons();
     }
     function closeModal(id) {
@@ -1165,6 +1219,16 @@
       if (id === 'deleteAllDataModal') document.getElementById(id).classList.remove('pin-forgot-confirm');
       if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
         document.getElementById('settingsPinToggle').checked = false;
+      }
+      syncRecoveryModalAccessibility();
+      if (id === 'pinSetupModal') {
+        pinStep = 1;
+        draftPin = '';
+        document.getElementById('pinPrimaryInput').value = '';
+        document.getElementById('pinModalError').textContent = '';
+        document.getElementById('pinModalError').classList.remove('show');
+        renderPinSetupStep();
+        updatePinSetupDisplay();
       }
     }
 
@@ -1227,13 +1291,12 @@
 
     function setPinModalMode(mode) {
       pinFlow = mode;
+      pinStep = 1;
+      draftPin = '';
       const isSetup = mode === 'setup';
       document.getElementById('pinModalTitle').textContent = isSetup ? 'Atur PIN' : 'Nonaktifkan Kunci PIN';
-      document.getElementById('pinPrimaryLabel').textContent = isSetup ? `PIN baru (${PIN_LENGTH} digit)` : `PIN saat ini (${PIN_LENGTH} digit)`;
-      document.getElementById('pinConfirmGroup').hidden = !isSetup;
-      document.getElementById('pinModalSubmitLabel').textContent = isSetup ? 'Simpan PIN' : 'Verifikasi';
       document.getElementById('pinPrimaryInput').value = '';
-      document.getElementById('pinConfirmInput').value = '';
+      renderPinSetupStep();
       updatePinSetupDisplay();
       document.getElementById('pinModalError').textContent = '';
       document.getElementById('pinModalError').classList.remove('show');
@@ -1250,9 +1313,34 @@
 
     function updatePinSetupDisplay() {
       const length = document.getElementById('pinPrimaryInput').value.length;
-      document.querySelectorAll('[data-pin-setup-dot]').forEach((dot, index) => {
-        dot.classList.toggle('is-filled', index < length);
+      document.querySelectorAll('[data-pin-box]').forEach((box, index) => {
+        box.classList.toggle('is-filled', index < length);
+        box.classList.toggle('is-active', index === Math.min(length, PIN_LENGTH - 1));
       });
+      document.getElementById('pinPrimaryInput').setAttribute('aria-label', `${length} dari ${PIN_LENGTH} digit terisi`);
+    }
+
+    function renderPinSetupStep() {
+      const isSetup = pinFlow === 'setup';
+      document.getElementById('pinStepProgress').hidden = !isSetup;
+      document.getElementById('pinPrimaryLabel').textContent = !isSetup
+        ? `Masukkan PIN saat ini (${PIN_LENGTH} digit)`
+        : (pinStep === 1 ? `Masukkan PIN baru (${PIN_LENGTH} digit)` : `Ulangi PIN (${PIN_LENGTH} digit)`);
+      document.getElementById('pinStepHelp').textContent = !isSetup
+        ? 'Masukkan PIN untuk menonaktifkan Kunci PIN.'
+        : (pinStep === 1 ? 'Pilih PIN 6 digit untuk akun kamu.' : 'Masukkan PIN yang sama untuk konfirmasi.');
+      document.getElementById('pinStepText').textContent = pinStep === 1
+        ? 'Langkah 1 dari 2: Buat PIN'
+        : 'Langkah 2 dari 2: Konfirmasi PIN';
+      document.querySelectorAll('[data-pin-step-dot]').forEach((dot, index) => {
+        dot.classList.toggle('is-complete', isSetup && index < pinStep - 1);
+        dot.classList.toggle('is-active', isSetup && index === pinStep - 1);
+      });
+      document.getElementById('pinStepCancel').hidden = isSetup && pinStep === 2;
+      document.getElementById('pinStepBack').hidden = !isSetup || pinStep !== 2;
+      document.getElementById('pinStepNext').hidden = !isSetup || pinStep !== 1;
+      document.getElementById('pinStepSave').hidden = !isSetup || pinStep !== 2;
+      document.getElementById('pinVerifySubmit').hidden = isSetup;
     }
 
     function clearPinEntry() {
@@ -1347,8 +1435,8 @@
 
     async function enableBiometricAuth() {
       if (!await isBiometricSupported() || !navigator.credentials?.create) {
-        showToast('Biometrik tidak tersedia di perangkat ini');
-        return;
+        showToast('Biometrik tidak tersedia di perangkat ini', 'warning');
+        return false;
       }
       try {
         const credential = await navigator.credentials.create({ publicKey: {
@@ -1360,19 +1448,32 @@
           authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
           attestation: 'none'
         } });
-        if (!credential) return;
-        state.settings.biometricCredentialId = encodeBase64Url(credential.rawId);
+        if (!credential || !credential.rawId || credential.rawId.byteLength === 0) throw new Error('WebAuthn did not return a credential');
+        const credentialId = encodeBase64Url(credential.rawId);
+        if (!isValidBiometricCredentialId(credentialId)) throw new Error('WebAuthn returned an invalid credential ID');
+        state.settings.biometricCredentialId = credentialId;
         state.settings.biometricEnabled = true;
         if (!(await saveState())) {
           state.settings.biometricEnabled = false;
           state.settings.biometricCredentialId = '';
-          return;
+          await saveState();
+          document.getElementById('biometricToggle').checked = false;
+          syncBiometricSettingsUI();
+          showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.', 'warning');
+          return false;
         }
-        renderAll();
         await showPinLockIfEnabled(false);
+        renderAll();
         showToast('Biometrik berhasil diaktifkan');
+        return true;
       } catch (err) {
-        showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.');
+        state.settings.biometricEnabled = false;
+        state.settings.biometricCredentialId = '';
+        await saveState();
+        document.getElementById('biometricToggle').checked = false;
+        syncBiometricSettingsUI();
+        showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.', 'warning');
+        return false;
       }
     }
 
@@ -1416,7 +1517,7 @@
       document.querySelectorAll('[data-pin-dot]').forEach((dot, index) => { dot.hidden = index >= PIN_LENGTH; });
       updatePinLockDisplay();
       biometricPlatformAvailable = await isBiometricSupported();
-      document.getElementById('pinBiometricBtn').hidden = !(isEnabled && biometricPlatformAvailable && state.settings.biometricEnabled && state.settings.biometricCredentialId);
+      document.getElementById('pinBiometricBtn').hidden = !(isEnabled && biometricPlatformAvailable && state.settings.biometricEnabled && isValidBiometricCredentialId(state.settings.biometricCredentialId));
       if (window.lucide) lucide.createIcons();
     }
 
@@ -1742,39 +1843,65 @@
     };
 
     const pinPrimaryInput = document.getElementById('pinPrimaryInput');
-    const pinConfirmInput = document.getElementById('pinConfirmInput');
-    [pinPrimaryInput, pinConfirmInput].forEach(input => input.addEventListener('focus', (e) => {
-      setTimeout(() => {
-        if (document.getElementById('pinSetupModal').classList.contains('open') && document.activeElement === e.target) {
-          e.target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }
-      }, 150);
-    }));
-    pinPrimaryInput.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH); updatePinSetupDisplay(); });
-    pinConfirmInput.addEventListener('input', (e) => {
-      e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
-      if (e.target.value.length === PIN_LENGTH) {
-        setTimeout(() => {
-          if (!document.getElementById('pinSetupModal').classList.contains('open')) return;
-          document.querySelector('#pinSetupModal .modal-footer button[type="submit"]')
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }, 150);
+    const pinStepBoxes = document.getElementById('pinStepBoxes');
+    function showPinModalError(message, shake = false) {
+      const error = document.getElementById('pinModalError');
+      error.textContent = message;
+      error.classList.toggle('show', !!message);
+      if (shake) {
+        pinStepBoxes.classList.remove('shake');
+        void pinStepBoxes.offsetWidth;
+        pinStepBoxes.classList.add('shake');
+        setTimeout(() => pinStepBoxes.classList.remove('shake'), 320);
       }
+    }
+    function advancePinSetupStep() {
+      if (pinFlow !== 'setup' || pinStep !== 1) return;
+      const value = pinPrimaryInput.value;
+      if (value.length !== PIN_LENGTH || !/^\d+$/.test(value)) {
+        showPinModalError(`PIN harus terdiri dari ${PIN_LENGTH} digit.`);
+        return;
+      }
+      draftPin = value;
+      pinStep = 2;
+      pinPrimaryInput.value = '';
+      showPinModalError('');
+      renderPinSetupStep();
+      updatePinSetupDisplay();
+      pinPrimaryInput.focus();
+    }
+    document.getElementById('pinStepNext').onclick = advancePinSetupStep;
+    document.getElementById('pinStepBack').onclick = () => {
+      pinStep = 1;
+      pinPrimaryInput.value = draftPin;
+      showPinModalError('');
+      renderPinSetupStep();
+      updatePinSetupDisplay();
+      pinPrimaryInput.focus();
+    };
+    document.getElementById('pinStepEntry').onclick = () => pinPrimaryInput.focus();
+    pinPrimaryInput.addEventListener('focus', () => pinPrimaryInput.setSelectionRange(pinPrimaryInput.value.length, pinPrimaryInput.value.length));
+    pinPrimaryInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+      showPinModalError('');
+      updatePinSetupDisplay();
     });
     document.getElementById('pinSetupForm').onsubmit = async (e) => {
       e.preventDefault();
-      const primary = document.getElementById('pinPrimaryInput').value;
-      const confirm = document.getElementById('pinConfirmInput').value;
-      const error = document.getElementById('pinModalError');
-      error.classList.remove('show');
-      if (primary.length !== PIN_LENGTH || !/^\d+$/.test(primary)) {
-        error.textContent = `PIN harus terdiri dari ${PIN_LENGTH} digit.`;
-        error.classList.add('show');
+      const primary = pinPrimaryInput.value;
+      if (pinFlow === 'setup' && pinStep === 1) {
+        advancePinSetupStep();
         return;
       }
-      if (pinFlow === 'setup' && primary !== confirm) {
-        error.textContent = 'Konfirmasi PIN belum cocok.';
-        error.classList.add('show');
+      if (primary.length !== PIN_LENGTH || !/^\d+$/.test(primary)) {
+        showPinModalError(`PIN harus terdiri dari ${PIN_LENGTH} digit.`);
+        return;
+      }
+      if (pinFlow === 'setup' && primary !== draftPin) {
+        showPinModalError('PIN konfirmasi tidak cocok', true);
+        pinPrimaryInput.value = '';
+        updatePinSetupDisplay();
+        pinPrimaryInput.focus();
         return;
       }
       const previous = { ...state.settings };
@@ -1787,8 +1914,7 @@
         state.settings.biometricCredentialId = '';
       } else {
         if (!(await verifyPinHash(primary, state.settings.pinHash))) {
-          error.textContent = 'PIN salah. Kunci tetap aktif.';
-          error.classList.add('show');
+          showPinModalError('PIN salah. Kunci tetap aktif.');
           return;
         }
         state.settings.pinEnabled = false;
@@ -1801,8 +1927,7 @@
       if (!(await saveState())) {
         state.settings = previous;
         document.getElementById('settingsPinToggle').checked = previous.pinEnabled;
-        error.textContent = 'PIN gagal disimpan. Coba lagi.';
-        error.classList.add('show');
+        showPinModalError('PIN gagal disimpan. Coba lagi.');
         return;
       }
       closeModal('pinSetupModal');
@@ -1845,9 +1970,12 @@
           document.getElementById('biometricStatus').textContent = 'Tidak didukung';
           return;
         }
-        await enableBiometricAuth();
-        toggle.checked = !!state.settings.biometricEnabled;
-        document.getElementById('biometricStatus').textContent = state.settings.biometricEnabled ? 'Aktif' : 'Nonaktif';
+        toggle.disabled = true;
+        try {
+          await enableBiometricAuth();
+        } finally {
+          syncBiometricSettingsUI();
+        }
       } else {
         const previousId = state.settings.biometricCredentialId;
         state.settings.biometricEnabled = false;
@@ -1930,6 +2058,10 @@
     });
     window.addEventListener('keydown', async (e) => {
       if (document.getElementById('pinLockOverlay').hidden) return;
+      const recoveryModalOpen = document.getElementById('forgotPinModal').classList.contains('open')
+        || (document.getElementById('deleteAllDataModal').classList.contains('open')
+          && document.getElementById('deleteAllDataModal').classList.contains('pin-forgot-confirm'));
+      if (recoveryModalOpen) return;
       if (/^\d$/.test(e.key)) {
         e.preventDefault();
         appendPinDigit(e.key);
