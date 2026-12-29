@@ -9,6 +9,10 @@
     const DB_NAME = 'catat_cuan_db';
     const DB_VERSION = 1;
     const PIN_LENGTH = 6;
+    const APP_VERSION = '2026.12.30-1';
+    const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
+    const SEEN_APP_VERSION_KEY = 'cc_seen_app_version';
+    const DISMISSED_UPDATE_NOTIFICATIONS_KEY = 'cc_dismissed_notifications';
 
     const CATEGORIES = {
       income: ['Gaji Bulanan', 'Freelance', 'Bonus', 'Investasi', 'Lainnya'],
@@ -30,6 +34,7 @@
         walletOrder: [],
         readNotifIds: [],
         dismissedNotifIds: [],
+        appUpdateNotifications: [],
         lastBackupAt: '',
         categories: { income: [...DEFAULT_CATEGORIES.income], expense: [...DEFAULT_CATEGORIES.expense] }
       };
@@ -66,6 +71,10 @@
           : [],
         readNotifIds: Array.isArray(saved.readNotifIds) ? saved.readNotifIds.filter(id => typeof id === 'string') : [],
         dismissedNotifIds: Array.isArray(saved.dismissedNotifIds) ? saved.dismissedNotifIds.filter(id => typeof id === 'string') : [],
+        appUpdateNotifications: Array.isArray(saved.appUpdateNotifications)
+          ? saved.appUpdateNotifications.filter(item => item && typeof item.version === 'string' && typeof item.title === 'string' && typeof item.summary === 'string')
+            .map(item => ({ id: `update-${item.version}`, version: item.version, type: 'update', unread: true, priority: 0, sortDate: typeof item.sortDate === 'string' ? item.sortDate : '', targetTab: 'home', title: item.title, body: item.summary }))
+          : [],
         lastBackupAt: typeof saved.lastBackupAt === 'string' ? saved.lastBackupAt : '',
         categories: {
           income: Array.isArray(categories.income) ? categories.income : defaults.categories.income,
@@ -177,6 +186,7 @@
     let openNotifSwipeId = null;
     let suppressNotifCardClickUntil = 0;
     let lastDismissedNotif = null;
+    let updateAvailableToast = null;
     let biometricPlatformAvailable = false;
     let barChartInst = null;
     let donutChartInst = null;
@@ -765,6 +775,10 @@
       const income = monthTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const expense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const items = [];
+      (state.settings.appUpdateNotifications || []).forEach(item => items.push({
+        id: `update-${item.version}`, type: 'update', unread: true, priority: 0,
+        sortDate: item.sortDate || `${getTodayStr()} 00:00`, targetTab: 'home', title: item.title, body: item.summary
+      }));
       state.wallets.forEach(wallet => {
         const balance = getWalletBalance(wallet.id);
         if (balance < 50000) items.push({
@@ -797,6 +811,49 @@
       });
       const dismissed = new Set(state.settings.dismissedNotifIds || []);
       return items.filter(item => !dismissed.has(item.id)).sort((a, b) => a.priority - b.priority || b.sortDate.localeCompare(a.sortDate)).slice(0, 10);
+    }
+
+    function getDismissedUpdateNotificationIds() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DISMISSED_UPDATE_NOTIFICATIONS_KEY) || '[]');
+        return Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === 'string' && id.startsWith('update-')))] : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveDismissedUpdateNotificationIds(ids) {
+      try {
+        localStorage.setItem(DISMISSED_UPDATE_NOTIFICATIONS_KEY, JSON.stringify([...new Set(ids.filter(id => typeof id === 'string' && id.startsWith('update-')))]));
+      } catch (err) {}
+    }
+
+    async function checkAppUpdateNotification() {
+      try {
+        if (localStorage.getItem(SEEN_APP_VERSION_KEY) === APP_VERSION) return;
+      } catch (err) {}
+
+      const localDismissed = new Set(getDismissedUpdateNotificationIds());
+      let changed = false;
+      for (const entry of APP_CHANGELOG) {
+        const id = `update-${entry.version}`;
+        const exists = (state.settings.appUpdateNotifications || []).some(item => item.version === entry.version)
+          || buildNotifications().some(item => item.id === id);
+        const dismissed = localDismissed.has(id) || (state.settings.dismissedNotifIds || []).includes(id);
+        if (exists || dismissed) continue;
+        state.settings.appUpdateNotifications.push({
+          version: entry.version,
+          title: entry.title,
+          summary: entry.summary,
+          sortDate: `${getTodayStr()} ${new Date().toTimeString().slice(0, 5)}`
+        });
+        changed = true;
+      }
+
+      if (changed && !(await saveState())) return;
+      try { localStorage.setItem(SEEN_APP_VERSION_KEY, APP_VERSION); } catch (err) {}
+      renderNotifications();
+      updateNotifBadge();
     }
 
     function updateNotifBadge() {
@@ -869,6 +926,38 @@
       setTimeout(() => el.remove(), 2600);
     }
 
+    function showServiceWorkerUpdateToast() {
+      if (updateAvailableToast?.isConnected) return;
+      const wrap = document.getElementById('toastWrap');
+      if (!wrap) return;
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.setAttribute('role', 'status');
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', 'refresh-cw');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.style.cssText = 'width:16px;height:16px;color:var(--accent);flex-shrink:0;';
+      const message = document.createElement('span');
+      message.textContent = 'Versi baru tersedia — ketuk untuk muat ulang';
+      const reloadButton = document.createElement('button');
+      reloadButton.type = 'button';
+      reloadButton.className = 'toast-action-btn';
+      reloadButton.textContent = 'Muat ulang';
+      reloadButton.addEventListener('click', () => window.location.reload());
+      toast.append(icon, message, reloadButton);
+      wrap.appendChild(toast);
+      updateAvailableToast = toast;
+      if (window.lucide) lucide.createIcons({ root: toast });
+      setTimeout(() => {
+        if (!toast.isConnected) return;
+        toast.classList.add('is-leaving');
+        setTimeout(() => {
+          toast.remove();
+          if (updateAvailableToast === toast) updateAvailableToast = null;
+        }, 180);
+      }, 10000);
+    }
+
     function showUndoToast(id) {
       const wrap = document.getElementById('toastWrap');
       if (!wrap) return;
@@ -893,6 +982,7 @@
         if (lastDismissedNotif !== pending) return;
         clearTimeout(pending.timer);
         state.settings.dismissedNotifIds = (state.settings.dismissedNotifIds || []).filter(itemId => itemId !== id);
+        if (id.startsWith('update-')) saveDismissedUpdateNotificationIds(getDismissedUpdateNotificationIds().filter(itemId => itemId !== id));
         lastDismissedNotif = null;
         toast.remove();
         await saveState();
@@ -914,6 +1004,7 @@
       if (!id) return;
       if (wrapper) wrapper.classList.add('is-removing');
       state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), id])];
+      if (id.startsWith('update-')) saveDismissedUpdateNotificationIds([...getDismissedUpdateNotificationIds(), id]);
       openNotifSwipeId = null;
       updateNotifBadge();
       await saveState();
@@ -2751,6 +2842,7 @@
     if (clearAllButton) clearAllButton.onclick = async () => {
       const activeIds = buildNotifications().map(item => item.id);
       state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), ...activeIds])];
+      saveDismissedUpdateNotificationIds([...getDismissedUpdateNotificationIds(), ...activeIds.filter(id => id.startsWith('update-'))]);
       openNotifSwipeId = null;
       await saveState();
       renderNotifications();
@@ -3438,6 +3530,14 @@
       if (!('serviceWorker' in navigator)) return;
       try {
         const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+        const watchInstallingWorker = worker => {
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) showServiceWorkerUpdateToast();
+          });
+        };
+        registration.addEventListener('updatefound', () => watchInstallingWorker(registration.installing));
+        watchInstallingWorker(registration.installing);
         if (navigator.onLine && typeof registration.update === 'function') {
           try { await registration.update(); } catch (err) {}
         }
@@ -3452,23 +3552,14 @@
     }
 
     if ('serviceWorker' in navigator) {
-      const controllerReloadFlag = 'catat-cuan-sw-controller-reload';
       let hadControllerAtLoad = !!navigator.serviceWorker.controller;
-      let reloadedForControllerChange = false;
-      try { reloadedForControllerChange = sessionStorage.getItem(controllerReloadFlag) === '1'; } catch (err) {}
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadControllerAtLoad) {
           hadControllerAtLoad = true;
           return;
         }
-        if (reloadedForControllerChange) return;
-        reloadedForControllerChange = true;
-        try { sessionStorage.setItem(controllerReloadFlag, '1'); } catch (err) {}
-        window.location.reload();
+        showServiceWorkerUpdateToast();
       });
-      document.addEventListener('DOMContentLoaded', () => {
-        try { sessionStorage.removeItem(controllerReloadFlag); } catch (err) {}
-      }, { once: true });
     }
 
     /* =========================================================================
@@ -3497,6 +3588,7 @@
         biometricPlatformAvailable = await isBiometricSupported();
         await initializeState();
         await switchTab(state.activeTab || 'home');
+        await checkAppUpdateNotification();
         updateBottomNavIndicator(state.activeTab || 'home');
         syncThemeColor();
         setSetupVisibility(!state.setupCompleted);
