@@ -166,10 +166,17 @@
     let activeNotifSwipe = null;
     let openNotifSwipeId = null;
     let suppressNotifCardClickUntil = 0;
+    let lastDismissedNotif = null;
     let biometricPlatformAvailable = false;
     let barChartInst = null;
     let donutChartInst = null;
     let trendChartInst = null;
+
+    document.addEventListener('contextmenu', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+    });
 
     function openDatabase() {
       if (dbPromise) return dbPromise;
@@ -592,6 +599,58 @@
       if (window.lucide) lucide.createIcons({ root: el });
       setTimeout(() => el.classList.add('is-leaving'), 2420);
       setTimeout(() => el.remove(), 2600);
+    }
+
+    function showUndoToast(id) {
+      const wrap = document.getElementById('toastWrap');
+      if (!wrap) return;
+      if (lastDismissedNotif) {
+        clearTimeout(lastDismissedNotif.timer);
+        lastDismissedNotif.toast?.remove();
+      }
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', 'trash-2');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.style.cssText = 'width:16px;height:16px;color:var(--danger);flex-shrink:0;';
+      const message = document.createElement('span');
+      message.textContent = 'Notifikasi dihapus';
+      const undoButton = document.createElement('button');
+      undoButton.type = 'button';
+      undoButton.className = 'toast-action-btn';
+      undoButton.textContent = 'Urungkan';
+      const pending = { id, timer: null, toast };
+      undoButton.addEventListener('click', async () => {
+        if (lastDismissedNotif !== pending) return;
+        clearTimeout(pending.timer);
+        state.settings.dismissedNotifIds = (state.settings.dismissedNotifIds || []).filter(itemId => itemId !== id);
+        lastDismissedNotif = null;
+        toast.remove();
+        await saveState();
+        renderNotifications();
+        updateNotifBadge();
+      });
+      toast.append(icon, message, undoButton);
+      wrap.appendChild(toast);
+      if (window.lucide) lucide.createIcons({ root: toast });
+      pending.timer = setTimeout(() => {
+        toast.classList.add('is-leaving');
+        setTimeout(() => toast.remove(), 180);
+        if (lastDismissedNotif === pending) lastDismissedNotif = null;
+      }, 2420);
+      lastDismissedNotif = pending;
+    }
+
+    async function dismissNotification(id, wrapper) {
+      if (!id) return;
+      if (wrapper) wrapper.classList.add('is-removing');
+      state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), id])];
+      openNotifSwipeId = null;
+      updateNotifBadge();
+      await saveState();
+      showUndoToast(id);
+      setTimeout(() => renderNotifications(), 230);
     }
 
     function triggerHaptic(duration = 10) {
@@ -2025,22 +2084,20 @@
     if (notifButton) notifButton.onclick = () => { renderNotifications(); openModal('notifModal'); };
     const notifList = document.getElementById('notifList');
     if (notifList) notifList.addEventListener('click', async (event) => {
-      const deleteButton = event.target.closest('[data-notif-delete]');
+      const target = event.target instanceof Element ? event.target : null;
+      const deleteButton = target?.closest('[data-notif-delete]');
       if (deleteButton) {
-        const id = deleteButton.dataset.notifDelete;
-        state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), id])];
-        openNotifSwipeId = null;
-        await saveState();
-        renderNotifications();
-        updateNotifBadge();
+        await dismissNotification(deleteButton.dataset.notifDelete, deleteButton.closest('.notif-swipe-item'));
         return;
       }
-      const itemEl = event.target.closest('[data-notif-id]');
+      const itemEl = target?.closest('[data-notif-id]');
       if (!itemEl) return;
       const wrapper = itemEl.closest('.notif-swipe-item');
       if (Date.now() < suppressNotifCardClickUntil) return;
       if (wrapper && openNotifSwipeId === wrapper.dataset.notifSwipeId) {
         wrapper.querySelector('.notif-item-card')?.style.setProperty('transform', 'translateX(0px)');
+        wrapper.style.setProperty('--swipe-progress', '0');
+        wrapper.classList.remove('is-armed');
         openNotifSwipeId = null;
         return;
       }
@@ -2052,36 +2109,64 @@
     });
     if (notifList) {
       notifList.addEventListener('pointerdown', (event) => {
-        const card = event.target.closest('.notif-item-card');
+        const target = event.target instanceof Element ? event.target : null;
+        const card = target?.closest('.notif-item-card');
         const wrapper = card?.closest('.notif-swipe-item');
         if (!card || !wrapper || event.button > 0) return;
-        activeNotifSwipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, card, wrapper, moved: false, base: openNotifSwipeId === wrapper.dataset.notifSwipeId ? -84 : 0 };
+        if (openNotifSwipeId && openNotifSwipeId !== wrapper.dataset.notifSwipeId) {
+          const previouslyOpen = Array.from(notifList.querySelectorAll('.notif-swipe-item')).find(item => item.dataset.notifSwipeId === openNotifSwipeId);
+          previouslyOpen?.querySelector('.notif-item-card')?.style.setProperty('transform', 'translateX(0px)');
+          previouslyOpen?.style.setProperty('--swipe-progress', '0');
+          previouslyOpen?.classList.remove('is-armed');
+          openNotifSwipeId = null;
+        }
+        activeNotifSwipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, card, wrapper, moved: false, base: openNotifSwipeId === wrapper.dataset.notifSwipeId ? -76 : 0 };
       });
       notifList.addEventListener('pointermove', (event) => {
         if (!activeNotifSwipe || activeNotifSwipe.pointerId !== event.pointerId) return;
-        const dx = event.clientX - activeNotifSwipe.startX;
-        const dy = event.clientY - activeNotifSwipe.startY;
+        const swipe = activeNotifSwipe;
+        const dx = event.clientX - swipe.startX;
+        const dy = event.clientY - swipe.startY;
         if (Math.abs(dy) > Math.abs(dx) && !activeNotifSwipe.moved) return;
         if (Math.abs(dx) < 8) return;
-        activeNotifSwipe.moved = true;
-        const wrapperId = activeNotifSwipe.wrapper.dataset.notifSwipeId;
-        if (openNotifSwipeId && openNotifSwipeId !== wrapperId) {
-          Array.from(notifList.querySelectorAll('.notif-swipe-item')).find(item => item.dataset.notifSwipeId === openNotifSwipeId)?.querySelector('.notif-item-card')?.style.setProperty('transform', 'translateX(0px)');
-          openNotifSwipeId = null;
-        }
-        activeNotifSwipe.card.style.transition = 'none';
-        activeNotifSwipe.card.style.transform = `translateX(${Math.max(-84, Math.min(0, activeNotifSwipe.base + dx))}px)`;
+        swipe.moved = true;
+        const threshold = Math.max(150, swipe.wrapper.clientWidth * 0.55);
+        const leftDistance = dx < 0 ? Math.abs(dx) + Math.abs(swipe.base) : 0;
+        const progress = Math.min(1, leftDistance / threshold);
+        swipe.wrapper.style.setProperty('--swipe-progress', String(progress));
+        swipe.wrapper.classList.toggle('is-armed', dx < 0 && progress >= 1);
+        swipe.card.style.transition = 'none';
+        swipe.card.style.transform = `translateX(${Math.max(-swipe.wrapper.clientWidth, Math.min(0, swipe.base + dx))}px)`;
       });
       const finishNotifSwipe = (event) => {
         if (!activeNotifSwipe || activeNotifSwipe.pointerId !== event.pointerId) return;
         const swipe = activeNotifSwipe;
         activeNotifSwipe = null;
         swipe.card.style.removeProperty('transition');
+        if (event.type === 'pointercancel') {
+          swipe.wrapper.classList.remove('is-armed');
+          swipe.wrapper.style.setProperty('--swipe-progress', '0');
+          openNotifSwipeId = swipe.base < 0 ? swipe.wrapper.dataset.notifSwipeId : null;
+          swipe.card.style.transform = swipe.base < 0 ? 'translateX(-76px)' : 'translateX(0px)';
+          return;
+        }
         if (swipe.moved) {
           const dx = event.clientX - swipe.startX;
-          const shouldOpen = swipe.base < 0 ? dx <= 0 : dx <= -36;
+          const threshold = Math.max(150, swipe.wrapper.clientWidth * 0.55);
+          const leftDistance = dx < 0 ? Math.abs(dx) + Math.abs(swipe.base) : 0;
+          const isFullSwipe = dx < 0 && leftDistance >= threshold;
+          swipe.wrapper.style.setProperty('--swipe-progress', String(Math.min(1, leftDistance / threshold)));
+          swipe.wrapper.classList.toggle('is-armed', isFullSwipe);
+          if (isFullSwipe) {
+            suppressNotifCardClickUntil = Date.now() + 350;
+            void dismissNotification(swipe.card.dataset.notifId, swipe.wrapper);
+            return;
+          }
+          const shouldOpen = dx < 0 && (Math.abs(dx) >= 40 || swipe.base < 0);
           openNotifSwipeId = shouldOpen ? swipe.wrapper.dataset.notifSwipeId : null;
-          swipe.card.style.transform = shouldOpen ? 'translateX(-84px)' : 'translateX(0px)';
+          swipe.wrapper.style.setProperty('--swipe-progress', shouldOpen ? String(Math.min(1, leftDistance / threshold)) : '0');
+          swipe.wrapper.classList.remove('is-armed');
+          swipe.card.style.transform = shouldOpen ? 'translateX(-76px)' : 'translateX(0px)';
           suppressNotifCardClickUntil = Date.now() + 350;
         }
       };
