@@ -1,6 +1,18 @@
     /* =========================================================================
        DESIGN TOKENS (Light Mode Default & Harmonious Dark Mode)
     ========================================================================= */
+    html {
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-x: none;
+      touch-action: manipulation;
+    }
+    body, button, a, input, select, textarea, .pin-key {
+      touch-action: manipulation;
+    }
+    body {
+      overscroll-behavior-x: none;
+    }
+
     :root {
       --bg: #F5F6FA;
       --surface: #FFFFFF;
@@ -2231,6 +2243,9 @@
       to { opacity: 0; transform: translateY(-6px); }
     }
     [data-theme="dark"] .toast { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .toast, .toast.is-leaving { animation: none; }
     }
