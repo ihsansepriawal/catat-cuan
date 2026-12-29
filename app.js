@@ -25,6 +25,7 @@
         autoLockEnabled: true,
         biometricEnabled: false,
         biometricCredentialId: '',
+        walletOrder: [],
         readNotifIds: [],
         dismissedNotifIds: [],
         lastBackupAt: '',
@@ -56,6 +57,9 @@
         autoLockEnabled: saved.autoLockEnabled === undefined ? pinEnabled : saved.autoLockEnabled === true && pinEnabled,
         biometricCredentialId,
         biometricEnabled: pinEnabled && saved.biometricEnabled === true && !!biometricCredentialId,
+        walletOrder: Array.isArray(saved.walletOrder)
+          ? [...new Set(saved.walletOrder.filter(id => typeof id === 'string'))]
+          : [],
         readNotifIds: Array.isArray(saved.readNotifIds) ? saved.readNotifIds.filter(id => typeof id === 'string') : [],
         dismissedNotifIds: Array.isArray(saved.dismissedNotifIds) ? saved.dismissedNotifIds.filter(id => typeof id === 'string') : [],
         lastBackupAt: typeof saved.lastBackupAt === 'string' ? saved.lastBackupAt : '',
@@ -489,6 +493,221 @@
       });
     }
 
+    function getHomeWalletOrder() {
+      const savedOrder = Array.isArray(state.settings.walletOrder) ? state.settings.walletOrder : [];
+      const positions = new Map(savedOrder.map((id, index) => [id, index]));
+      return state.wallets
+        .map((wallet, index) => ({ wallet, index, position: positions.get(String(wallet.id)) }))
+        .sort((a, b) => {
+          if (a.position === undefined && b.position === undefined) return a.index - b.index;
+          if (a.position === undefined) return 1;
+          if (b.position === undefined) return -1;
+          return a.position - b.position || a.index - b.index;
+        })
+        .map(item => item.wallet);
+    }
+
+    let walletReorderCandidate = null;
+    let walletReorderLongPressTimer = 0;
+    let walletReorderAutoScrollFrame = 0;
+    let walletStripMomentumFrame = 0;
+    let walletReorderJustDraggedUntil = 0;
+
+    function startWalletStripMomentum(strip, velocity) {
+      if (walletStripMomentumFrame) cancelAnimationFrame(walletStripMomentumFrame);
+      walletStripMomentumFrame = 0;
+      let speed = Math.max(-1.8, Math.min(1.8, velocity)) * 16;
+      if (!strip || Math.abs(speed) < 1.5) {
+        strip?.classList.remove('is-manual-scrolling');
+        return;
+      }
+      const tick = () => {
+        speed *= 0.92;
+        const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+        const nextScroll = Math.max(0, Math.min(maxScroll, strip.scrollLeft + speed));
+        if (nextScroll === strip.scrollLeft || Math.abs(speed) < 0.35) {
+          walletStripMomentumFrame = 0;
+          strip.classList.remove('is-manual-scrolling');
+          return;
+        }
+        strip.scrollLeft = nextScroll;
+        walletStripMomentumFrame = requestAnimationFrame(tick);
+      };
+      walletStripMomentumFrame = requestAnimationFrame(tick);
+    }
+
+    function moveWalletCardToPointer(drag) {
+      if (!drag?.dragging || !drag.strip?.isConnected || !drag.card?.isConnected) return;
+      const cards = Array.from(drag.strip.children).filter(child => child.matches('.home-wallet-mini-card'));
+      const otherCards = cards.filter(card => card !== drag.card);
+      const cardRect = drag.card.getBoundingClientRect();
+      const draggedCenter = drag.lastX - drag.pointerOffsetX + cardRect.width / 2;
+      const targetIndex = otherCards.findIndex(card => draggedCenter < card.getBoundingClientRect().left + card.getBoundingClientRect().width / 2);
+      const insertionIndex = targetIndex < 0 ? otherCards.length : targetIndex;
+      const currentIndex = cards.indexOf(drag.card);
+      if (currentIndex !== insertionIndex) drag.strip.insertBefore(drag.card, otherCards[insertionIndex] || null);
+
+      const updatedRect = drag.card.getBoundingClientRect();
+      const baseLeft = updatedRect.left - drag.translateX;
+      drag.translateX = drag.lastX - drag.pointerOffsetX - baseLeft;
+      drag.card.style.transform = `translateX(${drag.translateX}px) scale(1.04)`;
+    }
+
+    function stopWalletAutoScroll() {
+      if (walletReorderAutoScrollFrame) cancelAnimationFrame(walletReorderAutoScrollFrame);
+      walletReorderAutoScrollFrame = 0;
+    }
+
+    function updateWalletAutoScroll(drag) {
+      if (!drag?.dragging) return stopWalletAutoScroll();
+      const rect = drag.strip.getBoundingClientRect();
+      const edgeSize = 42;
+      const leftDistance = drag.lastX - rect.left;
+      const rightDistance = rect.right - drag.lastX;
+      drag.autoScrollDirection = leftDistance < edgeSize ? -1 : (rightDistance < edgeSize ? 1 : 0);
+      if (!drag.autoScrollDirection) return stopWalletAutoScroll();
+      if (walletReorderAutoScrollFrame) return;
+
+      const tick = () => {
+        walletReorderAutoScrollFrame = 0;
+        if (walletReorderCandidate !== drag || !drag.dragging || !drag.autoScrollDirection) return;
+        const strip = drag.strip;
+        const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+        const edgeDistance = drag.autoScrollDirection < 0
+          ? drag.lastX - strip.getBoundingClientRect().left
+          : strip.getBoundingClientRect().right - drag.lastX;
+        const speed = Math.max(3, Math.min(12, Math.round((edgeSize - edgeDistance) / 3)));
+        const nextScroll = Math.max(0, Math.min(maxScroll, strip.scrollLeft + drag.autoScrollDirection * speed));
+        if (nextScroll === strip.scrollLeft) return;
+        strip.scrollLeft = nextScroll;
+        moveWalletCardToPointer(drag);
+        walletReorderAutoScrollFrame = requestAnimationFrame(tick);
+      };
+      walletReorderAutoScrollFrame = requestAnimationFrame(tick);
+    }
+
+    function beginWalletCardDrag(drag, clientX) {
+      if (!drag || drag.dragging) return;
+      const rect = drag.card.getBoundingClientRect();
+      drag.dragging = true;
+      drag.lastX = clientX;
+      drag.pointerOffsetX = clientX - rect.left;
+      drag.translateX = 0;
+      drag.card.classList.add('is-dragging');
+      drag.strip.classList.add('is-reorder-mode');
+      drag.card.style.transform = 'translateX(0) scale(1.04)';
+      try { drag.card.setPointerCapture(drag.pointerId); } catch (err) {}
+      try { navigator.vibrate?.(15); } catch (err) {}
+    }
+
+    function finishWalletCardDrag(drag, wasCancelled = false) {
+      if (!drag) return;
+      clearTimeout(walletReorderLongPressTimer);
+      walletReorderLongPressTimer = 0;
+      stopWalletAutoScroll();
+      if (drag.dragging) {
+        drag.card.classList.remove('is-dragging');
+        drag.card.style.removeProperty('transform');
+        drag.strip.classList.remove('is-reorder-mode');
+        walletReorderJustDraggedUntil = Date.now() + 450;
+        const order = Array.from(drag.strip.querySelectorAll('.home-wallet-mini-card[data-wallet-id]'))
+          .map(card => card.dataset.walletId)
+          .filter(Boolean);
+        state.settings.walletOrder = order;
+        saveState();
+      } else if (drag.scrolling) {
+        walletReorderJustDraggedUntil = Date.now() + 300;
+        startWalletStripMomentum(drag.strip, drag.scrollVelocity || 0);
+      }
+      if (!wasCancelled && drag.card.hasPointerCapture?.(drag.pointerId)) {
+        try { drag.card.releasePointerCapture(drag.pointerId); } catch (err) {}
+      }
+      walletReorderCandidate = null;
+    }
+
+    function bindHomeWalletReordering() {
+      const strip = document.getElementById('homeWalletsPreview');
+      if (!strip || strip.dataset.reorderBound === 'true') return;
+      strip.dataset.reorderBound = 'true';
+      strip.addEventListener('pointerdown', event => {
+        const card = event.target.closest?.('.home-wallet-mini-card[data-wallet-id]');
+        if (!card || !strip.contains(card) || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        if (walletStripMomentumFrame) cancelAnimationFrame(walletStripMomentumFrame);
+        walletStripMomentumFrame = 0;
+        strip.classList.remove('is-manual-scrolling');
+        clearTimeout(walletReorderLongPressTimer);
+        walletReorderCandidate = {
+          strip, card, pointerId: event.pointerId, pointerType: event.pointerType,
+          startX: event.clientX, startY: event.clientY, lastX: event.clientX,
+          scrollStartLeft: strip.scrollLeft, pointerOffsetX: 0, translateX: 0,
+          dragging: false, scrolling: false, scrollVelocity: 0, autoScrollDirection: 0
+        };
+        const candidate = walletReorderCandidate;
+        if (event.pointerType !== 'mouse') {
+          walletReorderLongPressTimer = window.setTimeout(() => {
+            if (walletReorderCandidate === candidate && !candidate.moved) beginWalletCardDrag(candidate, candidate.lastX);
+          }, 220);
+        }
+      });
+
+      strip.addEventListener('pointermove', event => {
+        const drag = walletReorderCandidate;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        drag.lastX = event.clientX;
+        const deltaX = event.clientX - drag.startX;
+        const deltaY = event.clientY - drag.startY;
+        if (!drag.dragging && !drag.scrolling) {
+          const distance = Math.hypot(deltaX, deltaY);
+          if (drag.pointerType !== 'mouse' && distance > 8) {
+            if (Math.abs(deltaX) > Math.abs(deltaY) && drag.strip.scrollWidth > drag.strip.clientWidth) {
+              clearTimeout(walletReorderLongPressTimer);
+              walletReorderLongPressTimer = 0;
+              drag.moved = true;
+              drag.scrolling = true;
+              drag.strip.classList.add('is-manual-scrolling');
+              drag.previousScrollX = event.clientX;
+              drag.previousScrollTime = event.timeStamp;
+            } else {
+              drag.moved = true;
+              finishWalletCardDrag(drag);
+              return;
+            }
+          }
+          if (drag.pointerType === 'mouse' && distance > 6) beginWalletCardDrag(drag, event.clientX);
+        }
+        if (drag.scrolling) {
+          event.preventDefault();
+          const elapsed = Math.max(1, event.timeStamp - drag.previousScrollTime);
+          drag.scrollVelocity = Math.max(-1.8, Math.min(1.8, -(event.clientX - drag.previousScrollX) / elapsed));
+          drag.previousScrollX = event.clientX;
+          drag.previousScrollTime = event.timeStamp;
+          drag.strip.scrollLeft = Math.max(0, Math.min(
+            drag.strip.scrollWidth - drag.strip.clientWidth,
+            drag.scrollStartLeft - (event.clientX - drag.startX)
+          ));
+          return;
+        }
+        if (drag.dragging) {
+          event.preventDefault();
+          moveWalletCardToPointer(drag);
+          updateWalletAutoScroll(drag);
+        }
+      });
+
+      const finishPointer = event => {
+        if (walletReorderCandidate?.pointerId === event.pointerId) finishWalletCardDrag(walletReorderCandidate, event.type === 'pointercancel');
+      };
+      strip.addEventListener('pointerup', finishPointer);
+      strip.addEventListener('pointercancel', finishPointer);
+      strip.addEventListener('click', event => {
+        if (Date.now() >= walletReorderJustDraggedUntil) return;
+        if (!event.target.closest?.('.home-wallet-mini-card')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        walletReorderJustDraggedUntil = 0;
+      }, true);
+    }
+
     function getWalletBalance(walletId) {
       const w = state.wallets.find(item => item.id === walletId);
       if (!w) return 0;
@@ -842,7 +1061,7 @@
         const walletIcons = { Bank: 'landmark', 'E-Wallet': 'smartphone', Tunai: 'banknote' };
         const walletClasses = { Bank: 'is-bank', 'E-Wallet': 'is-ewallet', Tunai: 'is-cash' };
         walletsPreview.innerHTML = state.wallets.length
-          ? state.wallets.map(wallet => {
+          ? getHomeWalletOrder().map(wallet => {
               const balance = getWalletBalance(wallet.id);
               const walletType = walletIcons[wallet.type] || 'wallet';
               const walletClass = walletClasses[wallet.type] || 'is-bank';
@@ -852,7 +1071,7 @@
                 ? `•••• ${accountDigits.slice(-4)}`
                 : (account || wallet.type || 'Dompet');
               const amount = state.hideBalance ? 'Rp •••••' : formatRp(balance);
-              return `<button type="button" class="home-wallet-mini-card ${walletClass}" data-nav="wallets" aria-label="Buka dompet ${escapeHtml(wallet.name)}">
+              return `<button type="button" class="home-wallet-mini-card ${walletClass}" data-nav="wallets" data-wallet-id="${escapeHtml(wallet.id)}" aria-label="Buka dompet ${escapeHtml(wallet.name)}">
                 <span class="home-wallet-mini-header">
                   <span class="home-wallet-mini-icon"><i data-lucide="${walletType}" aria-hidden="true"></i></span>
                   <span class="home-wallet-mini-name">${escapeHtml(wallet.name)}</span>
@@ -3005,6 +3224,7 @@
     ========================================================================= */
     document.addEventListener('DOMContentLoaded', async () => {
       syncInstallButtonVisibility();
+      bindHomeWalletReordering();
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => fitAllCurrencyTexts()).catch(() => {});
       }

@@ -1034,6 +1034,8 @@
       -webkit-overflow-scrolling: touch;
     }
     .home-wallet-strip::-webkit-scrollbar { display: none; }
+    #homeWalletsPreview.is-reorder-mode { scroll-snap-type: none; touch-action: none; }
+    #homeWalletsPreview.is-manual-scrolling { scroll-snap-type: none; }
     .home-wallet-mini-card {
       display: flex;
       flex: 0 0 148px;
@@ -1047,8 +1049,13 @@
       color: var(--text);
       text-align: left;
       scroll-snap-align: start;
-      transition: transform 120ms ease, border-color 150ms ease, background-color 150ms ease;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: pan-y;
     }
+    .home-wallet-mini-card.is-dragging { position: relative; z-index: 10; transition: none; border-color: var(--accent); opacity: 0.95; cursor: grabbing; }
     .home-wallet-mini-card.is-bank { background: linear-gradient(135deg, var(--surface) 0%, var(--accent-tint) 165%); }
     .home-wallet-mini-card.is-ewallet { background: linear-gradient(135deg, var(--surface) 0%, var(--success-tint) 165%); }
     .home-wallet-mini-card.is-cash { background: linear-gradient(135deg, var(--surface) 0%, var(--warning-tint) 165%); }
