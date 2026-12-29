@@ -6,6 +6,16 @@
       overscroll-behavior-x: none;
       touch-action: manipulation;
     }
+    html, body {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea, [contenteditable="true"] {
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
     body, button, a, input, select, textarea, .pin-key {
       touch-action: manipulation;
     }
