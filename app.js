@@ -1071,11 +1071,11 @@
 
       document.getElementById('statsKpiGrid').innerHTML = `
         <div class="kpi-card">
-          <div class="kpi-label">Total Pemasukan (${escapeHtml(periodLabel)})</div>
+          <div class="kpi-label">Pemasukan (${escapeHtml(periodLabel)})</div>
           <div class="kpi-val tabular" style="color:var(--success-text);">${displayRp(totals.inc)}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Total Pengeluaran (${escapeHtml(periodLabel)})</div>
+          <div class="kpi-label">Pengeluaran (${escapeHtml(periodLabel)})</div>
           <div class="kpi-val tabular" style="color:var(--danger-text);">${displayRp(totals.exp)}</div>
         </div>
         <div class="kpi-card">
