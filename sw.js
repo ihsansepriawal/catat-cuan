@@ -1,14 +1,10 @@
-const CACHE_VERSION = 'catat-cuan-v1';
-const STATIC_CACHE = `${CACHE_VERSION}-static`;
-const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
-const REQUIRED_ASSETS = [
+const CACHE_NAME = 'catat-cuan-v3';
+const ASSETS = [
+  './',
   './index.html',
   './styles.css',
   './app.js',
-  './manifest.webmanifest'
-];
-const OPTIONAL_ASSETS = [
-  './',
+  './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -26,16 +22,12 @@ const CDN_HOSTS = new Set([
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const cache = await caches.open(STATIC_CACHE);
-    await cache.addAll(REQUIRED_ASSETS);
-    await Promise.all(OPTIONAL_ASSETS.map(async (asset) => {
-      try { await cache.add(asset); } catch (err) {}
-    }));
-    const runtime = await caches.open(RUNTIME_CACHE);
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(ASSETS);
     await Promise.all(CDN_ASSETS.map(async (url) => {
       try {
         const response = await fetch(url, { mode: 'no-cors' });
-        await runtime.put(url, response);
+        await cache.put(url, response);
       } catch (err) {}
     }));
     await self.skipWaiting();
@@ -45,7 +37,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('catat-cuan-') && key !== STATIC_CACHE && key !== RUNTIME_CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith('catat-cuan-') && key !== CACHE_NAME).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -54,52 +46,40 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  if (url.origin === self.location.origin) {
-    if (request.mode === 'navigate') {
-      event.respondWith((async () => {
-        const cached = await caches.match(request) || await caches.match(new URL('./index.html', self.registration.scope).href);
-        try {
-          const fresh = await fetch(request);
-          const cache = await caches.open(STATIC_CACHE);
-          cache.put(request, fresh.clone());
-          return fresh;
-        } catch (err) {
-          return cached || Response.error();
-        }
-      })());
-      return;
-    }
+  const isLocal = url.origin === self.location.origin;
+  const isKnownCdn = CDN_HOSTS.has(url.hostname);
+  if (!isLocal && !isKnownCdn) return;
+  const isHtmlCssOrJs = request.mode === 'navigate'
+    || ['document', 'style', 'script'].includes(request.destination)
+    || /\.(?:html?|css|mjs|js)$/i.test(url.pathname);
+
+  if (isHtmlCssOrJs) {
     event.respondWith((async () => {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      const fresh = await fetch(request);
-      if (fresh.ok) {
-        const cache = await caches.open(STATIC_CACHE);
-        cache.put(request, fresh.clone());
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, { cache: 'no-cache' });
+        if (!response.ok && response.type !== 'opaque') throw new Error(`Network returned ${response.status}`);
+        await cache.put(request, response.clone());
+        return response;
+      } catch (err) {
+        const cached = await cache.match(request, { ignoreSearch: true })
+          || (request.mode === 'navigate'
+            ? await cache.match(new URL('./index.html', self.registration.scope).href)
+            : null);
+        return cached || Response.error();
       }
-      return fresh;
     })());
     return;
   }
 
-  if (CDN_HOSTS.has(url.hostname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(RUNTIME_CACHE);
-      const cached = await cache.match(request);
-      const network = fetch(request).then(response => {
-        if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
-        return response;
-      });
-      if (cached) {
-        event.waitUntil(network.catch(() => {}));
-        return cached;
-      }
-      try {
-        return await network;
-      } catch (err) {
-        return Response.error();
-      }
-    })());
-  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
+    return response;
+  })());
 });

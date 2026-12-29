@@ -16,9 +16,28 @@
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-  <link rel="stylesheet" href="styles.css">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#3D4AF5" id="themeColorMeta">
+  <script>
+    try {
+      let saved = JSON.parse(localStorage.getItem('catat-cuan-prefs') || 'null');
+      if (!saved) {
+        const previous = JSON.parse(localStorage.getItem('catat_cuan_ui_preferences_v1') || '{}');
+        saved = { mode: previous.theme, theme: previous.colorTheme };
+      }
+      const mode = (saved.mode || saved.theme) === 'dark' ? 'dark' : 'light';
+      let theme = saved.theme;
+      if (theme === 'emerald') theme = 'rose';
+      if (!['indigo', 'rose', 'sunset', 'midnight', 'coral', 'slate'].includes(theme)) theme = 'indigo';
+      if (theme === 'sunset') theme = 'coral';
+      if (theme === 'midnight') theme = 'slate';
+      const root = document.documentElement;
+      root.setAttribute('data-theme', mode);
+      root.setAttribute('data-color-theme', theme);
+      document.getElementById('themeColorMeta').content = mode === 'dark' ? '#0F111A' : '#F5F6FA';
+    } catch (err) {}
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -217,12 +236,29 @@
             <div class="donut-legend" id="donutLegend"></div>
           </div>
 
-          <div class="card">
+          <div class="card trend-card">
             <div class="chart-head">
-              <h2 class="section-title">Tren Saldo &amp; Arus Kas Bersih</h2>
+              <div class="trend-card-heading">
+                <h2 class="section-title">Tren Saldo &amp; Arus Kas</h2>
+                <p>6 Bulan Terakhir</p>
+              </div>
+            </div>
+            <div class="trend-kpi-grid">
+              <div class="trend-kpi-box">
+                <span class="trend-kpi-label" id="trendBalanceLabel">Saldo Akhir</span>
+                <div class="trend-kpi-values"><strong class="trend-kpi-value" id="trendBalanceValue">Rp 0</strong><span class="trend-growth-badge" id="trendGrowthBadge">—</span></div>
+              </div>
+              <div class="trend-kpi-box">
+                <span class="trend-kpi-label" id="trendCashflowLabel">Arus Kas</span>
+                <strong class="trend-kpi-value" id="trendCashflowValue">Rp 0</strong>
+              </div>
             </div>
             <div class="line-box">
               <canvas id="trendBalanceChart"></canvas>
+            </div>
+            <div class="trend-chart-legend" aria-label="Legenda grafik">
+              <span><i class="trend-legend-dot trend-legend-balance"></i>Tren Saldo</span>
+              <span><i class="trend-legend-dot trend-legend-cashflow"></i>Arus Kas Bersih</span>
             </div>
           </div>
         </div>
@@ -236,14 +272,11 @@
 
       <!-- 4. RIWAYAT -->
       <section class="screen" id="screen-history" aria-label="Riwayat">
-        <div class="page-header">
+        <div class="page-header history-page-header">
           <div>
             <h1 class="page-title">Riwayat Transaksi</h1>
             <p class="page-sub">Cari, filter, atau ubah transaksi kamu</p>
           </div>
-          <button class="btn btn-primary" id="historyAddBtn">
-            <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Catat</span>
-          </button>
         </div>
 
         <div class="history-toolbar-row">
@@ -321,8 +354,8 @@
               <div class="settings-quick-meta"><strong>Mode Gelap</strong><span id="settingsThemeStatus">Terang</span></div>
             </div>
             <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="eye-off"></i><label class="switch" aria-label="Toggle sembunyikan saldo"><input type="checkbox" id="settingsHideBalanceToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Privasi Saldo</strong><span id="settingsBalanceStatus">Tampil</span></div>
+              <div class="settings-quick-top"><i data-lucide="fingerprint"></i><label class="switch" aria-label="Toggle biometrik"><input type="checkbox" id="biometricToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-meta"><strong>Biometrik</strong><span id="biometricStatus">Nonaktif</span></div>
             </div>
             <div class="settings-quick-card">
               <div class="settings-quick-top"><i data-lucide="timer"></i><label class="switch" aria-label="Toggle kunci otomatis"><input type="checkbox" id="autoLockToggle" /><span class="slider"></span></label></div>
@@ -330,7 +363,7 @@
             </div>
             <div class="settings-quick-card">
               <div class="settings-quick-top"><i data-lucide="lock"></i><label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Kunci PIN</strong><div class="settings-pin-status-row"><span id="settingsPinStatus">Nonaktif</span><button type="button" id="manageBiometricBtn" class="settings-biometric-btn" aria-label="Aktifkan biometrik" title="Aktifkan biometrik" hidden><i data-lucide="fingerprint"></i></button></div></div>
+              <div class="settings-quick-meta"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
             </div>
           </div>
         </section>
@@ -684,6 +717,6 @@
     </section>
   </div>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=3" defer></script>
 </body>
 </html>

@@ -185,8 +185,9 @@
       color: var(--text);
       line-height: 1.45;
       overflow-x: clip;
-      transition: background-color 0.2s ease, color 0.2s ease;
     }
+    html.theme-ready,
+    html.theme-ready body { transition: background-color 0.2s ease, color 0.2s ease; }
 
     button, input, select, textarea {
       font-family: inherit;
@@ -519,6 +520,7 @@
       margin-bottom: 18px;
       flex-wrap: wrap;
     }
+    .history-page-header > div { flex: 1; min-width: 0; }
 
     .page-title {
       font-size: 22px;
@@ -1010,6 +1012,22 @@
       margin-bottom: 14px;
       flex-wrap: wrap;
     }
+    .trend-card { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+    .trend-card .chart-head { margin-bottom: 12px; }
+    .trend-card-heading { min-width: 0; }
+    .trend-card-heading .section-title { font-size: 16px; }
+    .trend-card-heading p { margin-top: 2px; color: var(--text-muted); font-size: 11px; }
+    .trend-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .trend-kpi-box { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 12px; background: var(--surface-2, var(--surface-muted)); border: 1px solid var(--border); border-radius: 12px; }
+    .trend-kpi-label { overflow: hidden; color: var(--text-muted); font-size: 10.5px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+    .trend-kpi-values { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .trend-kpi-value { min-width: 0; overflow: hidden; color: var(--text); font-size: clamp(11px, 3.2vw, 14px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; text-overflow: clip; white-space: nowrap; }
+    .trend-growth-badge { flex: 0 0 auto; padding: 3px 5px; border-radius: 7px; background: var(--surface); color: var(--success); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+    .trend-chart-legend { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 4px; color: var(--text-muted); font-size: 11px; }
+    .trend-chart-legend > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .trend-legend-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; }
+    .trend-legend-balance { background: var(--accent); }
+    .trend-legend-cashflow { background: var(--success); }
 
     .seg-group {
       display: inline-flex;
@@ -1472,12 +1490,7 @@
     .settings-quick-card .switch input:checked + .slider::before { transform: translateX(18px); }
     .settings-quick-meta { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
     .settings-quick-meta strong { display: block; max-width: 100%; color: var(--text); font-size: 13px; font-weight: 800; line-height: 20px; white-space: nowrap; }
-    .settings-quick-meta > span,
-    .settings-pin-status-row > span { min-height: 20px; color: var(--text-muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
-    .settings-pin-status-row { min-height: 20px; display: flex; align-items: center; gap: 6px; }
-    .settings-biometric-btn { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-muted); color: var(--accent); }
-    .settings-biometric-btn svg { width: 14px; height: 14px; }
-    .settings-biometric-btn[hidden] { display: none !important; }
+    .settings-quick-meta > span { min-height: 20px; color: var(--text-muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
     .accent-color-inline-card {
       display: flex;
       align-items: center;
@@ -1803,6 +1816,33 @@
     .modal-backdrop.open { display: flex; }
     .modal-backdrop.open { animation: backdropFadeIn 160ms ease both; }
     @keyframes backdropFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    #pinSetupModal {
+      inset: 0 0 auto;
+      height: 100dvh;
+      overflow-y: auto;
+      padding-bottom: calc(16px + var(--keyboard-offset, 0px) + env(safe-area-inset-bottom));
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #pinSetupModal .modal-footer,
+    #pinSetupModal .modal-footer .btn { flex-shrink: 0; }
+
+    @media (max-width: 480px) {
+      #pinSetupModal { align-items: flex-start; padding: 12px 12px calc(16px + var(--keyboard-offset, 0px) + env(safe-area-inset-bottom)); }
+      #pinSetupModal .modal-sheet {
+        max-height: calc(var(--vv-height, 100dvh) - 24px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 0 auto;
+        padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+      }
+      #pinSetupModal .modal-header { margin-bottom: 10px; }
+      #pinSetupModal .form-group { margin-bottom: 9px; }
+      #pinSetupModal .form-label { margin-bottom: 4px; }
+      #pinSetupModal .pin-setup-dots { margin-top: 6px; }
+      #pinSetupModal .modal-footer { margin-top: 12px; }
+    }
 
     @media (min-width: 640px) {
       .modal-backdrop { align-items: center; padding: 20px; }
