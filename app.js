@@ -518,7 +518,7 @@
       const iconName = isDark ? 'sun' : 'moon';
       ['sidebarThemeIcon', 'mobileThemeIcon'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.setAttribute('data-lucide', iconName);
+        el?.setAttribute('data-lucide', iconName);
       });
       document.querySelectorAll('.accent-swatch').forEach(button => {
         const active = ACCENT_SWATCH_THEMES[button.dataset.theme] === activeColorTheme;
@@ -587,11 +587,17 @@
       const monthlyExpense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const cashFlowRate = monthlyIncome > 0 ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100) : 0;
       const trendBadge = document.getElementById('homeTrendBadge');
-      trendBadge.querySelector('span').textContent = state.hideBalance ? '•••% bulan ini' : `${cashFlowRate}% bulan ini`;
-      trendBadge.querySelector('i').setAttribute('data-lucide', cashFlowRate >= 0 ? 'trending-up' : 'trending-down');
-      trendBadge.setAttribute('aria-label', state.hideBalance ? 'Arus kas bulan ini disembunyikan' : `Arus kas bulan ini ${cashFlowRate}% dari pemasukan`);
-      document.getElementById('toggleBalanceIcon').setAttribute('data-lucide', state.hideBalance ? 'eye-off' : 'eye');
-      document.getElementById('toggleBalanceBtn').setAttribute('aria-label', state.hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo');
+      if (trendBadge) {
+        const trendText = trendBadge.querySelector('span');
+        if (trendText) trendText.textContent = state.hideBalance ? '•••% bulan ini' : `${cashFlowRate}% bulan ini`;
+        const trendIcon = trendBadge.querySelector('i, svg');
+        if (trendIcon) trendIcon.setAttribute('data-lucide', cashFlowRate >= 0 ? 'trending-up' : 'trending-down');
+        trendBadge.setAttribute('aria-label', state.hideBalance ? 'Arus kas bulan ini disembunyikan' : `Arus kas bulan ini ${cashFlowRate}% dari pemasukan`);
+      }
+      const balanceIcon = document.getElementById('toggleBalanceIcon');
+      if (balanceIcon) balanceIcon.setAttribute('data-lucide', state.hideBalance ? 'eye-off' : 'eye');
+      const toggleBalanceButton = document.getElementById('toggleBalanceBtn');
+      if (toggleBalanceButton) toggleBalanceButton.setAttribute('aria-label', state.hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo');
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
       const list = document.getElementById('homeRecentList');
@@ -1440,6 +1446,7 @@
     async function enableBiometricAuth() {
       const toggle = document.getElementById('biometricToggle');
       const previousSettings = state?.settings ? { ...state.settings } : null;
+      let activationSucceeded = false;
       if (window.isSecureContext === false) {
         showToast('Biometrik membutuhkan HTTPS', 'warning');
         return false;
@@ -1475,10 +1482,7 @@
           showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.', 'warning');
           return false;
         }
-        await showPinLockIfEnabled(false);
-        renderAll();
-        showToast('Biometrik berhasil diaktifkan');
-        return true;
+        activationSucceeded = true;
       } catch (err) {
         console.warn('WebAuthn error:', err?.name, err?.message, err);
         if (previousSettings) state.settings = previousSettings;
@@ -1489,8 +1493,17 @@
         return false;
       } finally {
         if (toggle) toggle.disabled = false;
-        syncBiometricSettingsUI();
+        try { syncBiometricSettingsUI(); } catch (uiErr) { console.warn('Biometric status UI update failed:', uiErr); }
       }
+      if (!activationSucceeded) return false;
+      try {
+        await showPinLockIfEnabled(false);
+        renderAll();
+      } catch (uiErr) {
+        console.warn('Biometric UI refresh failed:', uiErr);
+      }
+      showToast('Biometrik berhasil diaktifkan');
+      return true;
     }
 
     async function authenticateBiometric() {
