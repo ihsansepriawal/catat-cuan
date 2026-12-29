@@ -337,7 +337,7 @@
         if (window.lucide) lucide.createIcons({ root: overlay });
       } else {
         overlay.hidden = true;
-        overlay.style.removeProperty('display');
+        overlay.style.display = 'none';
         overlay.setAttribute('aria-hidden', 'true');
       }
     }
@@ -2309,6 +2309,7 @@
       state = applyUIPreferences(normalizeStateSettings(createBlankState()));
       state.settings.pinEnabled = false;
       state.settings.pinHash = '';
+      state.settings.pinLength = 0;
       state.settings.autoLockEnabled = false;
       state.settings.biometricEnabled = false;
       state.settings.biometricCredentialId = '';
@@ -2323,11 +2324,15 @@
       document.documentElement.classList.remove('pin-boot-locked');
       document.getElementById('setupWalletRows').innerHTML = '';
       setSetupVisibility(true);
-      try { await showPinLockIfEnabled(false); } catch (err) { console.warn('Gagal menutup layar PIN setelah reset:', err); }
-      try { await saveState(); } catch (err) { console.warn('Gagal menyimpan reset data:', err); }
-      try { renderAll(); } catch (err) { console.warn('Gagal merender aplikasi setelah reset:', err); }
       window.scrollTo({ top: 0, behavior: 'auto' });
       document.getElementById('setupUserName').focus({ preventScroll: true });
+      try {
+        await showPinLockIfEnabled(false);
+        await saveState();
+        renderAll();
+      } catch (err) {
+        console.warn('Gagal menyelesaikan render setelah reset data:', err);
+      }
       showToast('Semua data dihapus');
     };
 
