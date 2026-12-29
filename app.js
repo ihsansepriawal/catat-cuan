@@ -2342,6 +2342,26 @@
       }
     }
 
+    if ('serviceWorker' in navigator) {
+      const controllerReloadFlag = 'catat-cuan-sw-controller-reload';
+      let hadControllerAtLoad = !!navigator.serviceWorker.controller;
+      let reloadedForControllerChange = false;
+      try { reloadedForControllerChange = sessionStorage.getItem(controllerReloadFlag) === '1'; } catch (err) {}
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadControllerAtLoad) {
+          hadControllerAtLoad = true;
+          return;
+        }
+        if (reloadedForControllerChange) return;
+        reloadedForControllerChange = true;
+        try { sessionStorage.setItem(controllerReloadFlag, '1'); } catch (err) {}
+        window.location.reload();
+      });
+      document.addEventListener('DOMContentLoaded', () => {
+        try { sessionStorage.removeItem(controllerReloadFlag); } catch (err) {}
+      }, { once: true });
+    }
+
     /* =========================================================================
        8. INITIALIZATION
     ========================================================================= */

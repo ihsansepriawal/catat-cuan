@@ -1,4 +1,4 @@
-const CACHE_NAME = 'catat-cuan-v3';
+const CACHE_NAME = 'catat-cuan-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const response = await fetch(request, { cache: 'no-cache' });
+        const response = await fetch(request, { cache: 'no-store' });
         if (!response.ok && response.type !== 'opaque') throw new Error(`Network returned ${response.status}`);
         await cache.put(request, response.clone());
         return response;
