@@ -19,23 +19,28 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#3D4AF5" id="themeColorMeta">
   <script>
+    const root = document.documentElement;
+    let pinBootLocked = true;
     try {
       let saved = JSON.parse(localStorage.getItem('catat-cuan-prefs') || 'null');
       if (!saved) {
         const previous = JSON.parse(localStorage.getItem('catat_cuan_ui_preferences_v1') || '{}');
         saved = { mode: previous.theme, theme: previous.colorTheme };
       }
+      pinBootLocked = saved.pinEnabled !== false;
       const mode = (saved.mode || saved.theme) === 'dark' ? 'dark' : 'light';
       let theme = saved.theme;
       if (theme === 'emerald') theme = 'rose';
       if (!['indigo', 'rose', 'sunset', 'midnight', 'coral', 'slate'].includes(theme)) theme = 'indigo';
       if (theme === 'sunset') theme = 'coral';
       if (theme === 'midnight') theme = 'slate';
-      const root = document.documentElement;
       root.setAttribute('data-theme', mode);
       root.setAttribute('data-color-theme', theme);
       document.getElementById('themeColorMeta').content = mode === 'dark' ? '#0F111A' : '#F5F6FA';
-    } catch (err) {}
+    } catch (err) {
+      pinBootLocked = true;
+    }
+    if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
   <link rel="stylesheet" href="styles.css?v=4">
   <link rel="apple-touch-icon" href="icons/icon-192.png">

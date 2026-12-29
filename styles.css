@@ -188,6 +188,9 @@
     }
     html.theme-ready,
     html.theme-ready body { transition: background-color 0.2s ease, color 0.2s ease; }
+    html.pin-boot-locked,
+    html.pin-boot-locked body { background: var(--bg); }
+    html.pin-boot-locked .app-shell { visibility: hidden; }
 
     button, input, select, textarea {
       font-family: inherit;

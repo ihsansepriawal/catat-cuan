@@ -228,7 +228,8 @@
         const colorTheme = migrateAccentTheme(state.colorTheme);
         localStorage.setItem(THEME_BOOTSTRAP_KEY, JSON.stringify({
           mode: state.theme === 'dark' ? 'dark' : 'light',
-          theme: colorTheme === 'coral' ? 'sunset' : colorTheme === 'slate' ? 'midnight' : colorTheme
+          theme: colorTheme === 'coral' ? 'sunset' : colorTheme === 'slate' ? 'midnight' : colorTheme,
+          pinEnabled: !!state.settings.pinEnabled && !!state.settings.pinHash
         }));
       } catch (err) {}
     }
@@ -256,9 +257,9 @@
     }
 
     async function saveState() {
-      saveUIPreferences();
       try {
         await persistStateToDatabase(state);
+        saveUIPreferences();
         if (state.userName) localStorage.setItem(PROFILE_NAME_KEY, state.userName);
         else localStorage.removeItem(PROFILE_NAME_KEY);
         if (state.setupCompleted) localStorage.setItem(SETUP_COMPLETED_KEY, 'true');
@@ -2410,5 +2411,6 @@
         renderAll();
         setSetupVisibility(true);
       }
+      document.documentElement.classList.remove('pin-boot-locked');
       registerServiceWorker();
     });
