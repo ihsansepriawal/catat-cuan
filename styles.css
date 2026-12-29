@@ -1651,7 +1651,7 @@
     .setup-overlay {
       position: fixed;
       inset: 0;
-      z-index: 300;
+      z-index: 10002;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1660,7 +1660,7 @@
       overflow-y: auto;
       overscroll-behavior: contain;
     }
-    .setup-overlay[hidden] { display: none; }
+    .setup-overlay[hidden] { display: none !important; }
     #pwaInstallBtn[hidden] { display: none !important; }
     .setup-card {
       width: 100%;

@@ -322,8 +322,10 @@
 
     function setSetupVisibility(visible) {
       const overlay = document.getElementById('setupOverlay');
-      overlay.hidden = !visible;
       if (visible) {
+        overlay.hidden = false;
+        overlay.removeAttribute('aria-hidden');
+        overlay.style.display = 'flex';
         const nameInput = document.getElementById('setupUserName');
         nameInput.value = localStorage.getItem(PROFILE_NAME_KEY) || '';
         document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
@@ -333,6 +335,10 @@
         const walletRows = document.getElementById('setupWalletRows');
         if (!walletRows.children.length) createSetupWalletRow('Tunai', 'Tunai', 0);
         if (window.lucide) lucide.createIcons({ root: overlay });
+      } else {
+        overlay.hidden = true;
+        overlay.style.removeProperty('display');
+        overlay.setAttribute('aria-hidden', 'true');
       }
     }
 
@@ -2301,16 +2307,27 @@
     document.getElementById('deleteAllDataBtn').onclick = () => openModal('deleteAllDataModal');
     document.getElementById('confirmDeleteAllDataBtn').onclick = async () => {
       state = applyUIPreferences(normalizeStateSettings(createBlankState()));
+      state.settings.pinEnabled = false;
+      state.settings.pinHash = '';
       state.settings.autoLockEnabled = false;
-      localStorage.removeItem(PROFILE_NAME_KEY);
-      localStorage.removeItem(SETUP_COMPLETED_KEY);
-      const saved = await saveState();
-      if (!saved) return;
+      state.settings.biometricEnabled = false;
+      state.settings.biometricCredentialId = '';
+      try {
+        localStorage.removeItem(PROFILE_NAME_KEY);
+        localStorage.removeItem(SETUP_COMPLETED_KEY);
+      } catch (err) {}
+      saveUIPreferences();
       closeModal('deleteAllDataModal');
+      closeModal('forgotPinModal');
       document.getElementById('pinLockOverlay').hidden = true;
+      document.documentElement.classList.remove('pin-boot-locked');
       document.getElementById('setupWalletRows').innerHTML = '';
-      renderAll();
       setSetupVisibility(true);
+      try { await showPinLockIfEnabled(false); } catch (err) { console.warn('Gagal menutup layar PIN setelah reset:', err); }
+      try { await saveState(); } catch (err) { console.warn('Gagal menyimpan reset data:', err); }
+      try { renderAll(); } catch (err) { console.warn('Gagal merender aplikasi setelah reset:', err); }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      document.getElementById('setupUserName').focus({ preventScroll: true });
       showToast('Semua data dihapus');
     };
 
