@@ -772,7 +772,8 @@
         btn.classList.toggle('active', btn.dataset.nav === tab);
       });
       updateBottomNavIndicator(tab);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
       renderAll();
       fitAllCurrencyTexts();
       pendingTabEntrance = null;
