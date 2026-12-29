@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=32">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -97,20 +97,34 @@
           </div>
         </header>
         <div class="hero-card">
-          <div class="balance-label-row">
-            <span>Total Saldo</span>
-            <button class="eye-btn" id="toggleBalanceBtn" aria-label="Sembunyikan atau tampilkan saldo">
-              <i data-lucide="eye" id="toggleBalanceIcon" style="width:16px;height:16px;"></i>
-            </button>
+          <svg class="hero-wave-bg" viewBox="0 0 680 280" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M-30 60 C130 10 180 18 275 90 S430 170 710 58" />
+            <path d="M-30 72 C130 22 180 30 275 102 S430 182 710 70" />
+            <path d="M-30 84 C130 34 180 42 275 114 S430 194 710 82" />
+            <path d="M-30 96 C130 46 180 54 275 126 S430 206 710 94" />
+            <path d="M-30 108 C130 58 180 66 275 138 S430 218 710 106" />
+            <path d="M-30 170 C100 125 180 135 270 190 S460 238 710 150" />
+            <path d="M-30 182 C100 137 180 147 270 202 S460 250 710 162" />
+            <path d="M-30 194 C100 149 180 159 270 214 S460 262 710 174" />
+            <path d="M-30 206 C100 161 180 171 270 226 S460 274 710 186" />
+          </svg>
+          <div class="hero-top">
+            <div class="balance-label-row">
+              <span>Total Saldo</span>
+              <button class="eye-btn" id="toggleBalanceBtn" aria-label="Sembunyikan atau tampilkan saldo">
+                <i data-lucide="eye" id="toggleBalanceIcon" style="width:16px;height:16px;"></i>
+              </button>
+            </div>
+            <div class="balance-meta-pill" id="homeWalletMeta">5 dompet aktif</div>
           </div>
           <div class="balance-amount tabular" id="homeTotalBalance">Rp 0</div>
-          <div class="balance-meta-row">
-            <div class="balance-meta-pill" id="homeWalletMeta">5 dompet aktif</div>
-            <div class="balance-meta-pill balance-trend-pill" id="homeTrendBadge" aria-label="Arus kas bulan ini">
+          <div class="hero-trend-row">
+            <div class="balance-trend-pill" id="homeTrendBadge" aria-label="Arus kas bulan ini">
               <i data-lucide="trending-up" aria-hidden="true"></i>
               <span>0% bulan ini</span>
             </div>
           </div>
+          <div class="hero-progress-track" aria-hidden="true"><div class="hero-progress-fill" id="heroProgressFill"></div></div>
 
           <div class="hero-actions">
             <button class="hero-action-btn" id="homeExpenseBtn">
@@ -709,7 +723,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=31" defer></script>
+  <script src="app.js?v=32" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">

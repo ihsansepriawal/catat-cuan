@@ -774,6 +774,11 @@
       const monthlyIncome = monthTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const monthlyExpense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const cashFlowRate = monthlyIncome > 0 ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100) : 0;
+      const heroProgressFill = document.getElementById('heroProgressFill');
+      if (heroProgressFill) {
+        const progress = Math.min(100, Math.max(0, cashFlowRate));
+        heroProgressFill.style.width = `${state.hideBalance ? 0 : progress}%`;
+      }
       const trendBadge = document.getElementById('homeTrendBadge');
       if (trendBadge) {
         const trendText = trendBadge.querySelector('span');

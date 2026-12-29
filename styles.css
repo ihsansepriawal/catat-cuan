@@ -747,18 +747,44 @@
     }
     #screen-home .hero-card::before,
     #screen-home .hero-card::after { display: none; }
-    #screen-home .balance-label-row,
-    #screen-home .balance-amount,
-    #screen-home .balance-meta-row,
-    #screen-home .hero-actions { z-index: 1; }
-    #screen-home .balance-meta-pill,
-    #screen-home .hero-action-btn {
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+    #screen-home .hero-wave-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: #fff;
+      stroke-width: 1;
+      opacity: 0.14;
+      pointer-events: none;
     }
-    #screen-home .balance-meta-pill { background: rgba(255, 255, 255, 0.14); }
-    #screen-home .hero-action-btn { background: rgba(255, 255, 255, 0.14); }
+    #screen-home .hero-top,
+    #screen-home .balance-amount,
+    #screen-home .hero-trend-row,
+    #screen-home .hero-progress-track,
+    #screen-home .hero-actions { position: relative; z-index: 1; }
+    #screen-home .balance-meta-pill {
+      min-height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: rgba(255, 255, 255, 0.12);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    #screen-home .hero-action-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      color: #fff;
+    }
     #screen-home .hero-action-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    #screen-home #homeIncomeBtn {
+      --accent-text: #1E2BA8;
+      background: #fff;
+      border: 1px solid #fff;
+      color: var(--accent-text, #1d4ed8);
+      font-weight: 700;
+    }
+    #screen-home #homeIncomeBtn:hover { background: #F5F7FF; }
     #screen-home .balance-amount { overflow-wrap: anywhere; }
 
     .hero-top {
@@ -766,7 +792,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 10px;
       position: relative;
       z-index: 1;
     }
@@ -837,6 +863,40 @@
       z-index: 1;
     }
 
+    .hero-trend-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    .balance-trend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      min-height: 0;
+      background: transparent;
+      border: 0;
+      color: #CFFAFE;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .balance-trend-pill svg { width: 15px; height: 15px; }
+    .hero-progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+      margin: 6px 0 16px;
+    }
+    .hero-progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #a5f3fc);
+      transition: width 320ms ease;
+    }
+
     .balance-meta-row {
       display: flex;
       align-items: center;
@@ -857,8 +917,8 @@
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
       border: 1px solid rgba(255, 255, 255, 0.26);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       color: #FFFFFF;
       font-size: 12px;
       line-height: 1.2;
@@ -887,8 +947,6 @@
       border-radius: var(--radius-ctrl);
       background: rgba(255, 255, 255, 0.16);
       border: 1px solid rgba(255, 255, 255, 0.26);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       color: #FFFFFF;
       font-size: 14px;
       font-weight: 700;
