@@ -1096,13 +1096,8 @@
       const biometricToggle = document.getElementById('biometricToggle');
       const hasPin = !!state.settings.pinEnabled && !!state.settings.pinHash;
       const hasValidCredential = isValidBiometricCredentialId(state.settings.biometricCredentialId);
-      if (state.settings.biometricEnabled && (!hasPin || !hasValidCredential)) {
-        state.settings.biometricEnabled = false;
-        state.settings.biometricCredentialId = '';
-        saveState();
-      }
       const biometricActive = hasPin && state.settings.biometricEnabled && hasValidCredential;
-      biometricToggle.disabled = !biometricPlatformAvailable && window.isSecureContext !== false;
+      biometricToggle.disabled = hasPin && !biometricPlatformAvailable && window.isSecureContext !== false;
       biometricToggle.checked = biometricActive && biometricPlatformAvailable;
       document.getElementById('biometricStatus').textContent = !biometricPlatformAvailable
         ? 'Tidak didukung'
@@ -1447,11 +1442,11 @@
       try {
         const creation = navigator.credentials.create({ publicKey: {
           challenge: randomWebAuthnBytes(32),
-          rp: { name: 'Catat Cuan', id: window.location.hostname },
+          rp: { name: 'Catat Cuan' },
           user: { id: randomWebAuthnBytes(16), name: 'catat-cuan-user', displayName: (state.userName || '').trim() || 'Pengguna Catat Cuan' },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           timeout: 60000,
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred', residentKey: 'preferred' },
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
           attestation: 'none'
         } });
         const credential = await creation;
@@ -1511,7 +1506,7 @@
       try {
         const assertion = await navigator.credentials.get({ publicKey: {
           challenge: randomWebAuthnBytes(),
-          allowCredentials: [{ type: 'public-key', id: decodeBase64Url(state.settings.biometricCredentialId) }],
+          allowCredentials: [{ type: 'public-key', id: decodeBase64Url(state.settings.biometricCredentialId), transports: ['internal'] }],
           userVerification: 'required',
           timeout: 60000
         } });

@@ -1462,6 +1462,7 @@
     }
     .settings-profile-btn svg { width: 20px; height: 20px; }
     .install-app-row[hidden] { display: none !important; }
+    .install-app-row { margin-top: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
     .settings-section { margin-bottom: 20px; }
     .settings-section-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; }
     .settings-quick-grid {

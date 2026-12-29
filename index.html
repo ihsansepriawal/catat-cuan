@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -343,14 +343,6 @@
           <button type="button" class="settings-profile-btn" id="openProfileModalBtn" aria-label="Ubah profil" title="Ubah profil"><i data-lucide="user-round"></i></button>
         </div>
 
-        <div class="setting-row install-app-row" id="installAppSettingRow" hidden>
-          <div>
-            <div class="setting-title">Install Aplikasi</div>
-            <div class="setting-desc">Pasang Catat Cuan agar mudah dibuka dari perangkat</div>
-          </div>
-          <button type="button" class="btn btn-secondary" id="pwaInstallBtn" hidden><i data-lucide="download"></i><span>Install App</span></button>
-        </div>
-
         <section class="settings-section">
           <h2 class="settings-section-title">Pengaturan Cepat</h2>
           <div class="settings-quick-grid">
@@ -402,6 +394,14 @@
             <button type="button" class="settings-management-row settings-delete-row" id="deleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Data Aplikasi</span><i data-lucide="chevron-right"></i></button>
           </div>
         </section>
+
+        <div class="setting-row install-app-row" id="installAppSettingRow" hidden>
+          <div>
+            <div class="setting-title">Install Aplikasi</div>
+            <div class="setting-desc">Pasang Catat Cuan agar mudah dibuka dari perangkat</div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="pwaInstallBtn" hidden><i data-lucide="download"></i><span>Install App</span></button>
+        </div>
 
       </section>
     </main>
@@ -712,7 +712,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
