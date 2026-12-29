@@ -643,18 +643,29 @@
       const walletsPreview = document.getElementById('homeWalletsPreview');
       if (walletsPreview) {
         const walletIcons = { Bank: 'landmark', 'E-Wallet': 'smartphone', Tunai: 'banknote' };
+        const walletClasses = { Bank: 'is-bank', 'E-Wallet': 'is-ewallet', Tunai: 'is-cash' };
         walletsPreview.innerHTML = state.wallets.length
           ? state.wallets.map(wallet => {
               const balance = getWalletBalance(wallet.id);
               const walletType = walletIcons[wallet.type] || 'wallet';
-              const amount = state.hideBalance ? 'Rp •••••' : formatCompactRp(balance);
-              return `<button type="button" class="home-wallet-mini-card" data-nav="wallets" aria-label="Buka dompet ${escapeHtml(wallet.name)}">
-                <span class="home-wallet-mini-icon"><i data-lucide="${walletType}" aria-hidden="true"></i></span>
-                <span class="home-wallet-mini-name">${escapeHtml(wallet.name)}</span>
-                <span class="home-wallet-mini-balance tabular">${escapeHtml(amount)}</span>
+              const walletClass = walletClasses[wallet.type] || 'is-bank';
+              const account = String(wallet.account || '').trim();
+              const accountDigits = account.replace(/\D/g, '');
+              const maskedAccount = accountDigits.length >= 4
+                ? `•••• ${accountDigits.slice(-4)}`
+                : (account || wallet.type || 'Dompet');
+              const amount = state.hideBalance ? 'Rp •••••' : formatRp(balance);
+              return `<button type="button" class="home-wallet-mini-card ${walletClass}" data-nav="wallets" aria-label="Buka dompet ${escapeHtml(wallet.name)}">
+                <span class="home-wallet-mini-header">
+                  <span class="home-wallet-mini-icon"><i data-lucide="${walletType}" aria-hidden="true"></i></span>
+                  <span class="home-wallet-mini-name">${escapeHtml(wallet.name)}</span>
+                </span>
+                <span class="home-wallet-account">${escapeHtml(maskedAccount)}</span>
+                <span class="home-wallet-balance tabular${balance < 0 && !state.hideBalance ? ' is-negative' : ''}">${escapeHtml(amount)}</span>
               </button>`;
             }).join('')
           : '<div class="home-wallet-empty">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</div>';
+        if (window.lucide) lucide.createIcons({ root: walletsPreview });
       }
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
