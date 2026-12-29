@@ -2006,12 +2006,16 @@
       }, 350);
     }
 
-    function shouldLockApp() {
-      return Boolean(state.settings.pinEnabled && state.settings.pinHash && state.settings.autoLockEnabled);
+    function isPinLockEnabled() {
+      return Boolean(state.settings.pinEnabled && state.settings.pinHash);
+    }
+
+    function shouldAutoLockApp() {
+      return isPinLockEnabled() && state.settings.autoLockEnabled === true;
     }
 
     async function openPinLockOverlay() {
-      if (!shouldLockApp()) {
+      if (!isPinLockEnabled()) {
         document.getElementById('pinLockOverlay').hidden = true;
         return;
       }
@@ -2146,7 +2150,7 @@
     async function showPinLockIfEnabled(showLock = true) {
       const isEnabled = state.settings?.pinEnabled && state.settings?.pinHash;
       const overlay = document.getElementById('pinLockOverlay');
-      overlay.hidden = !showLock || !shouldLockApp();
+      overlay.hidden = !showLock || !isPinLockEnabled();
       clearPinEntry();
       pinVerifyInFlight = false;
       clearTimeout(pinErrorTimer);
@@ -2885,7 +2889,7 @@
       else if (e.target.closest('#pinBiometricBtn')) await authenticateBiometric();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && shouldLockApp()) openPinLockOverlay();
+      if (document.visibilityState === 'hidden' && shouldAutoLockApp()) openPinLockOverlay();
     });
     window.addEventListener('keydown', async (e) => {
       if (document.getElementById('pinLockOverlay').hidden) return;
