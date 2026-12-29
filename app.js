@@ -1516,6 +1516,35 @@
       modal.style.setProperty('--keyboard-offset', `${kbOffset}px`);
     }
 
+    let keyboardInsetFrame = 0;
+    let modalFocusScrollTimer = 0;
+    function updateKeyboardInset() {
+      const vv = window.visualViewport;
+      const kbHeight = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      document.documentElement.style.setProperty('--kb-offset', `${kbHeight}px`);
+      document.body.classList.toggle('keyboard-open', kbHeight > 80);
+    }
+
+    function scheduleKeyboardInsetUpdate() {
+      if (keyboardInsetFrame) cancelAnimationFrame(keyboardInsetFrame);
+      keyboardInsetFrame = requestAnimationFrame(() => {
+        keyboardInsetFrame = 0;
+        updateKeyboardInset();
+      });
+    }
+
+    function scrollFocusedModalFieldIntoView(event) {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.matches('input, select, textarea')) return;
+      const modal = target.closest('.modal-backdrop.open');
+      if (!modal) return;
+      clearTimeout(modalFocusScrollTimer);
+      modalFocusScrollTimer = window.setTimeout(() => {
+        if (!target.isConnected || document.activeElement !== target || !modal.classList.contains('open')) return;
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 220);
+    }
+
     function startPinModalViewportSync() {
       const viewport = window.visualViewport;
       if (!viewport) return;
@@ -1572,7 +1601,13 @@
       if (window.lucide) lucide.createIcons();
     }
     function closeModal(id) {
-      document.getElementById(id).classList.remove('open');
+      const modal = document.getElementById(id);
+      if (modal.contains(document.activeElement)) document.activeElement.blur?.();
+      modal.classList.remove('open');
+      if (!document.querySelector('.modal-backdrop.open')) {
+        document.documentElement.style.setProperty('--kb-offset', '0px');
+        document.body.classList.remove('keyboard-open');
+      }
       if (id === 'pinSetupModal') stopPinModalViewportSync();
       if (id === 'deleteAllDataModal') document.getElementById(id).classList.remove('pin-forgot-confirm');
       if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
@@ -2969,8 +3004,15 @@
     ========================================================================= */
     document.addEventListener('DOMContentLoaded', async () => {
       syncInstallButtonVisibility();
+      updateKeyboardInset();
+      document.addEventListener('focusin', scrollFocusedModalFieldIntoView);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleKeyboardInsetUpdate, { passive: true });
+        window.visualViewport.addEventListener('scroll', scheduleKeyboardInsetUpdate, { passive: true });
+      }
       window.addEventListener('resize', () => {
         scheduleCurrencyTextFit();
+        scheduleKeyboardInsetUpdate();
         if (!bottomNavIndicatorInitialized) return;
         const activeTab = document.querySelector('.bottom-nav-btn.active')?.dataset.tab || state.activeTab || 'home';
         updateBottomNavIndicator(activeTab);
