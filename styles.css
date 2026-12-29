@@ -1131,12 +1131,12 @@
 
     .qa-icon-box.expense { background: #FFEBE5; color: #EF6C35; }
     .qa-icon-box.bill    { background: #F0EAFF; color: #7C3AED; }
-    .qa-icon-box.saving  { background: #E6F7ED; color: #16A34A; }
+    .qa-icon-box.transport { background: #E6F7ED; color: #16A34A; }
     .qa-icon-box.topup   { background: var(--accent-tint); color: var(--accent); }
 
     [data-theme="dark"] .qa-icon-box.expense { background: rgba(239, 108, 53, 0.18); color: #FB923C; }
     [data-theme="dark"] .qa-icon-box.bill    { background: rgba(124, 58, 237, 0.18); color: #A78BFA; }
-    [data-theme="dark"] .qa-icon-box.saving  { background: rgba(22, 163, 74, 0.18);  color: #4ADE80; }
+    [data-theme="dark"] .qa-icon-box.transport { background: rgba(22, 163, 74, 0.18); color: #4ADE80; }
     [data-theme="dark"] .qa-icon-box.topup   { background: var(--accent-tint); color: var(--accent); }
 
     /* Transaction List */

@@ -2773,7 +2773,10 @@
     const quickTransferButton = document.getElementById('qaTransfer');
     if (quickTransferButton) quickTransferButton.onclick = () => openTransferModal();
     document.getElementById('qaBill').onclick = () => openTxModal('expense', null, 'Tagihan Listrik & WiFi');
-    document.getElementById('qaSaving').onclick = () => openTxModal('expense', null, 'Tabungan');
+    document.getElementById('qaTransport').onclick = () => {
+      const transportCategory = CATEGORIES.expense.find(category => ['transport', 'transportasi'].includes(category.trim().toLowerCase())) || CATEGORIES.expense[0];
+      openTxModal('expense', null, transportCategory);
+    };
     document.getElementById('qaTopup').onclick = () => openTxModal('expense', null, 'Top Up e-Wallet');
 
     document.getElementById('walletsTransferBtn').onclick = () => openTransferModal();
