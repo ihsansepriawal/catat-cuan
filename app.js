@@ -1101,7 +1101,7 @@
         saveState();
       }
       const biometricActive = hasPin && state.settings.biometricEnabled && hasValidCredential;
-      biometricToggle.disabled = !biometricPlatformAvailable;
+      biometricToggle.disabled = !biometricPlatformAvailable && window.isSecureContext !== false;
       biometricToggle.checked = biometricActive && biometricPlatformAvailable;
       document.getElementById('biometricStatus').textContent = !biometricPlatformAvailable
         ? 'Tidak didukung'
@@ -1434,20 +1434,26 @@
     }
 
     async function enableBiometricAuth() {
-      if (!await isBiometricSupported() || !navigator.credentials?.create) {
+      if (window.isSecureContext === false) {
+        showToast('Biometrik membutuhkan HTTPS', 'warning');
+        return false;
+      }
+      if (!window.PublicKeyCredential || typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function'
+        || !navigator.credentials?.create) {
         showToast('Biometrik tidak tersedia di perangkat ini', 'warning');
         return false;
       }
       try {
-        const credential = await navigator.credentials.create({ publicKey: {
-          challenge: randomWebAuthnBytes(),
-          rp: { name: 'Catat Cuan', id: location.hostname },
-          user: { id: randomWebAuthnBytes(16), name: 'catat-cuan-user', displayName: state.userName || 'Pengguna Catat Cuan' },
+        const creation = navigator.credentials.create({ publicKey: {
+          challenge: randomWebAuthnBytes(32),
+          rp: { name: 'Catat Cuan', id: window.location.hostname },
+          user: { id: randomWebAuthnBytes(16), name: 'catat-cuan-user', displayName: (state.userName || '').trim() || 'Pengguna Catat Cuan' },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           timeout: 60000,
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred', residentKey: 'preferred' },
           attestation: 'none'
         } });
+        const credential = await creation;
         if (!credential || !credential.rawId || credential.rawId.byteLength === 0) throw new Error('WebAuthn did not return a credential');
         const credentialId = encodeBase64Url(credential.rawId);
         if (!isValidBiometricCredentialId(credentialId)) throw new Error('WebAuthn returned an invalid credential ID');
@@ -1467,12 +1473,30 @@
         showToast('Biometrik berhasil diaktifkan');
         return true;
       } catch (err) {
+        console.warn('WebAuthn error:', err);
         state.settings.biometricEnabled = false;
         state.settings.biometricCredentialId = '';
         await saveState();
         document.getElementById('biometricToggle').checked = false;
         syncBiometricSettingsUI();
-        showToast('Biometrik tidak diaktifkan. Kamu tetap bisa memakai PIN.', 'warning');
+        let message;
+        switch (err?.name) {
+          case 'NotAllowedError':
+            message = 'Biometrik dibatalkan atau waktu habis.';
+            break;
+          case 'SecurityError':
+            message = `Biometrik gagal: domain tidak sesuai (${window.location.hostname}).`;
+            break;
+          case 'NotSupportedError':
+            message = 'Perangkat/browser ini belum mendukung biometrik WebAuthn.';
+            break;
+          case 'InvalidStateError':
+            message = 'Biometrik sudah terdaftar di perangkat ini.';
+            break;
+          default:
+            message = `Biometrik gagal: ${err?.name || 'Error'}`;
+        }
+        showToast(message, 'warning');
         return false;
       }
     }
@@ -1963,6 +1987,12 @@
           toggle.checked = false;
           document.getElementById('biometricStatus').textContent = 'Butuh PIN';
           showToast('Aktifkan Kunci PIN terlebih dahulu');
+          return;
+        }
+        if (window.isSecureContext === false) {
+          toggle.checked = false;
+          showToast('Biometrik membutuhkan HTTPS', 'warning');
+          syncBiometricSettingsUI();
           return;
         }
         if (!biometricPlatformAvailable) {
