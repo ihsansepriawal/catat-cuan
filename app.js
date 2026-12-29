@@ -1178,7 +1178,7 @@
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: textMuted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
+              ticks: { color: textMuted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { family: 'Outfit', size: 11, weight: '600' } }
             },
             y: {
               beginAtZero: true,
@@ -1187,7 +1187,7 @@
                 color: textMuted,
                 maxTicksLimit: 3,
                 maxRotation: 0,
-                font: { family: 'Plus Jakarta Sans', size: 11 },
+                font: { family: 'Outfit', size: 11 },
                 callback: v => state.hideBalance ? '•••' : (v >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
@@ -1291,7 +1291,7 @@
           const { ctx, chartArea } = chart;
           ctx.save();
           ctx.fillStyle = accentText;
-          ctx.font = `700 11px 'Plus Jakarta Sans', sans-serif`;
+          ctx.font = `700 11px 'Outfit', sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           const label = state.hideBalance ? hiddenBalance : compactTrendBalance;
@@ -1347,7 +1347,7 @@
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: textMuted, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
+              ticks: { color: textMuted, font: { family: 'Outfit', size: 11, weight: '600' } }
             },
             y: {
               beginAtZero: true,
@@ -1357,7 +1357,7 @@
                 count: 3,
                 maxTicksLimit: 3,
                 maxRotation: 0,
-                font: { family: 'Plus Jakarta Sans', size: 11 },
+                font: { family: 'Outfit', size: 11 },
                 callback: v => state.hideBalance ? '•••' : (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
@@ -3005,6 +3005,9 @@
     ========================================================================= */
     document.addEventListener('DOMContentLoaded', async () => {
       syncInstallButtonVisibility();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => fitAllCurrencyTexts()).catch(() => {});
+      }
       updateKeyboardInset();
       document.addEventListener('focusin', scrollFocusedModalFieldIntoView);
       if (window.visualViewport) {

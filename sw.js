@@ -1,9 +1,9 @@
-const CACHE_NAME = 'catat-cuan-v39';
+const CACHE_NAME = 'catat-cuan-v40';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=39',
-  './app.js?v=39',
+  './styles.css?v=40',
+  './app.js?v=40',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -11,7 +11,7 @@ const ASSETS = [
 const CDN_ASSETS = [
   'https://unpkg.com/lucide@latest',
   'https://cdn.jsdelivr.net/npm/chart.js',
-  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap'
+  'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap'
 ];
 const CDN_HOSTS = new Set([
   'unpkg.com',
