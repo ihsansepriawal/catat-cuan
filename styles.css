@@ -1294,6 +1294,25 @@
     .wallet-hero-actions .btn:active { background: rgba(255, 255, 255, 0.26); }
     .wallet-hero-actions svg { width: 16px; height: 16px; }
 
+    #screen-wallets .hero-card {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    #screen-wallets .hero-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.22' stroke-width='1'%3E%3Cpath d='M730-70C590-25%20620%2045%20460%2090S220%20145-35%20300'/%3E%3Cpath d='M742-58C602-13%20632%2057%20472%20102S232%20157-23%20312'/%3E%3Cpath d='M754-46C614-1%20644%2069%20484%20114S244%20169-11%20324'/%3E%3Cpath d='M766-34C626%2011%20656%2081%20496%20126S256%20181%201%20336'/%3E%3Cpath d='M778-22C638%2023%20668%2093%20508%20138S268%20193%2013%20348'/%3E%3Cpath d='M790-10C650%2035%20680%20105%20520%20150S280%20205%2025%20360'/%3E%3Cpath d='M802%202C662%2047%20692%20117%20532%20162S292%20217%2037%20372'/%3E%3Cpath d='M814%2014C674%2059%20704%20129%20544%20174S304%20229%2049%20384'/%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.7;
+    }
+    #screen-wallets .hero-card > * { position: relative; z-index: 1; }
+
     .wallet-grid {
       display: flex;
       flex-direction: column;
