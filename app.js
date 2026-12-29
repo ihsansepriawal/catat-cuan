@@ -446,6 +446,49 @@
       return state.hideBalance ? 'Rp •••••••' : formatRp(num);
     }
 
+    function fitBalanceText(el, { minPx = 10 } = {}) {
+      if (!el || el.clientWidth === 0) return;
+      el.style.fontSize = '';
+      const baseSize = parseFloat(getComputedStyle(el).fontSize);
+      if (!Number.isFinite(baseSize) || el.scrollWidth <= el.clientWidth) return;
+      let nextSize = Math.max(minPx, Math.floor(baseSize * (el.clientWidth / el.scrollWidth) * 0.98));
+      el.style.fontSize = `${nextSize}px`;
+      while (el.scrollWidth > el.clientWidth && nextSize > minPx) {
+        nextSize -= 1;
+        el.style.fontSize = `${nextSize}px`;
+      }
+    }
+
+    function fitAllCurrencyTexts(root = document) {
+      if (!root?.querySelectorAll) return;
+      const fitGroups = [
+        ['.balance-amount', 16],
+        ['.home-wallet-balance', 10],
+        ['.wallet-bal', 11],
+        ['.kpi-val', 11],
+        ['.donut-center-val', 11],
+        ['.tx-amount', 10],
+        ['.trend-kpi-value', 11],
+        ['.history-summary-in, .history-summary-out', 10],
+        ['#statsActiveTooltipText', 11],
+        ['.cat-bar-top > span:last-child', 10],
+        ['.donut-legend-row > span:last-child', 10]
+      ];
+      fitGroups.forEach(([selector, minPx]) => {
+        if (root.nodeType === 1 && root.matches(selector)) fitBalanceText(root, { minPx });
+        root.querySelectorAll(selector).forEach(el => fitBalanceText(el, { minPx }));
+      });
+    }
+
+    let currencyTextFitFrame = 0;
+    function scheduleCurrencyTextFit() {
+      if (currencyTextFitFrame) cancelAnimationFrame(currencyTextFitFrame);
+      currencyTextFitFrame = requestAnimationFrame(() => {
+        currencyTextFitFrame = 0;
+        fitAllCurrencyTexts();
+      });
+    }
+
     function getWalletBalance(walletId) {
       const w = state.wallets.find(item => item.id === walletId);
       if (!w) return 0;
@@ -731,6 +774,7 @@
       updateBottomNavIndicator(tab);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       renderAll();
+      fitAllCurrencyTexts();
       pendingTabEntrance = null;
     }
 
@@ -874,6 +918,7 @@
         if (pendingTabEntrance === 'home') staggerEntrance(listEl.querySelectorAll('.tx-row'));
         if (window.lucide) lucide.createIcons({ root: listEl });
       }
+      fitAllCurrencyTexts();
       updateNotifBadge();
     }
 
@@ -930,12 +975,14 @@
         : '<div class="empty-state wallet-empty-state"><div class="empty-icon"><i data-lucide="wallet"></i></div><p class="page-sub">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</p></div>';
       if (pendingTabEntrance === 'wallets') staggerEntrance(walletsListEl.querySelectorAll('.wallet-row'));
       if (window.lucide) lucide.createIcons({ root: walletsListEl });
+      fitAllCurrencyTexts();
     }
 
     function animateBalanceCount(element, target) {
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       if (state.hideBalance || reducedMotion) {
         element.textContent = displayRp(target);
+        fitBalanceText(element, { minPx: 16 });
         return;
       }
       const generation = ++balanceCountUpGeneration;
@@ -946,10 +993,15 @@
         const progress = Math.min(1, (now - startTime) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
         element.textContent = formatRp(target * eased);
+        fitBalanceText(element, { minPx: 16 });
         if (progress < 1) requestAnimationFrame(tick);
-        else element.textContent = formatRp(target);
+        else {
+          element.textContent = formatRp(target);
+          fitBalanceText(element, { minPx: 16 });
+        }
       };
       element.textContent = formatRp(0);
+      fitBalanceText(element, { minPx: 16 });
       requestAnimationFrame(tick);
     }
 
@@ -1068,6 +1120,7 @@
 
       if (window.Chart) renderCharts(monthlyTotals, activeTxs, selectedMonth);
       if (window.lucide) lucide.createIcons();
+      fitAllCurrencyTexts();
     }
 
     function renderCharts(monthlyTotals, activeTxs, selectedMonth) {
@@ -1384,6 +1437,7 @@
           </div>
         `;
         if (window.lucide) lucide.createIcons();
+        fitAllCurrencyTexts();
         return;
       }
 
@@ -1397,6 +1451,7 @@
         <div class="tx-list">${items.map(buildTxRowHTML).join('')}</div>
       `).join('');
       if (window.lucide) lucide.createIcons();
+      fitAllCurrencyTexts();
     }
 
     function syncBiometricSettingsUI() {
@@ -2286,6 +2341,7 @@
       state.hideBalance = !state.hideBalance;
       await saveState();
       renderAll();
+      fitAllCurrencyTexts();
       animateBalanceRefresh();
       triggerHaptic(10);
     };
@@ -2914,6 +2970,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       syncInstallButtonVisibility();
       window.addEventListener('resize', () => {
+        scheduleCurrencyTextFit();
         if (!bottomNavIndicatorInitialized) return;
         const activeTab = document.querySelector('.bottom-nav-btn.active')?.dataset.tab || state.activeTab || 'home';
         updateBottomNavIndicator(activeTab);
