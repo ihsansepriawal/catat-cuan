@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -362,54 +362,54 @@
         </div>
 
         <section class="settings-section">
-          <h2 class="settings-section-title">Pengaturan Cepat</h2>
-          <div class="settings-quick-grid">
-            <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="moon" id="settingsThemeIcon"></i><label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Mode Gelap</strong><span id="settingsThemeStatus">Terang</span></div>
+          <h2 class="settings-section-label">Tema</h2>
+          <div class="settings-theme-bar settings-quick-card">
+            <div class="settings-theme-mode">
+              <i data-lucide="moon" id="settingsThemeIcon" aria-hidden="true"></i>
+              <strong>Mode Gelap</strong>
+              <span class="settings-sr-only" id="settingsThemeStatus">Terang</span>
+              <label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label>
             </div>
-            <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="fingerprint"></i><label class="switch" aria-label="Toggle biometrik"><input type="checkbox" id="biometricToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Biometrik</strong><span id="biometricStatus">Nonaktif</span></div>
-            </div>
-            <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="timer"></i><label class="switch" aria-label="Toggle kunci otomatis"><input type="checkbox" id="autoLockToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Kunci Otomatis</strong><span id="autoLockStatus">Butuh PIN</span></div>
-            </div>
-            <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="lock"></i><label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label></div>
-              <div class="settings-quick-meta"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
+            <span class="settings-theme-divider" aria-hidden="true"></span>
+            <div class="settings-theme-colors">
+              <strong>Warna Aksen</strong>
+              <span class="settings-sr-only" id="currentAccentLabel">Indigo aktif</span>
+              <div class="accent-color-swatches" id="colorThemeGrid" aria-label="Pilih warna aksen">
+                <button type="button" class="accent-swatch active" data-theme="indigo" title="Indigo" aria-label="Pilih warna Indigo" aria-pressed="true"><i data-lucide="check"></i></button>
+                <button type="button" class="accent-swatch" data-theme="rose" title="Rose" aria-label="Tema Rose" aria-pressed="false"><i data-lucide="check"></i></button>
+                <button type="button" class="accent-swatch" data-theme="sunset" title="Coral" aria-label="Pilih warna Coral" aria-pressed="false"><i data-lucide="check"></i></button>
+                <button type="button" class="accent-swatch" data-theme="midnight" title="Slate" aria-label="Pilih warna Slate" aria-pressed="false"><i data-lucide="check"></i></button>
+              </div>
             </div>
           </div>
         </section>
 
-        <div class="accent-color-inline-card">
-          <div class="accent-left">
-            <i data-lucide="palette" aria-hidden="true"></i>
-            <div class="accent-text"><strong>Warna Aksen</strong><span id="currentAccentLabel">Indigo aktif</span></div>
+        <section class="settings-section">
+          <h2 class="settings-section-label">Keamanan</h2>
+          <div class="settings-group-card">
+            <div class="settings-security-row">
+              <i data-lucide="fingerprint" aria-hidden="true"></i>
+              <div class="settings-row-copy"><strong>Biometrik</strong><span id="biometricStatus">Nonaktif</span></div>
+              <label class="switch" aria-label="Toggle biometrik"><input type="checkbox" id="biometricToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="settings-security-row">
+              <i data-lucide="timer" aria-hidden="true"></i>
+              <div class="settings-row-copy"><strong>Kunci Otomatis</strong><span id="autoLockStatus">Butuh PIN</span></div>
+              <label class="switch" aria-label="Toggle kunci otomatis"><input type="checkbox" id="autoLockToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="settings-security-row">
+              <i data-lucide="lock" aria-hidden="true"></i>
+              <div class="settings-row-copy"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
+              <label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label>
+            </div>
           </div>
-          <div class="accent-color-swatches" id="colorThemeGrid" aria-label="Pilih warna aksen">
-            <button type="button" class="accent-swatch active" data-theme="indigo" title="Indigo" aria-label="Pilih warna Indigo" aria-pressed="true"><i data-lucide="check"></i></button>
-            <button type="button" class="accent-swatch" data-theme="rose" title="Rose" aria-label="Tema Rose" aria-pressed="false"><i data-lucide="check"></i></button>
-            <button type="button" class="accent-swatch" data-theme="sunset" title="Sunset" aria-label="Pilih warna Sunset" aria-pressed="false"><i data-lucide="check"></i></button>
-            <button type="button" class="accent-swatch" data-theme="midnight" title="Midnight" aria-label="Pilih warna Midnight" aria-pressed="false"><i data-lucide="check"></i></button>
-          </div>
-        </div>
+        </section>
 
         <section class="settings-section">
-          <h2 class="settings-section-title">Manajemen Data &amp; Fitur</h2>
-          <div class="settings-management-list">
+          <h2 class="settings-section-label">Data &amp; Preferensi</h2>
+          <div class="settings-group-card settings-preferences-card">
             <button type="button" class="settings-management-row" id="openCategoriesModalBtn"><i data-lucide="tags"></i><span>Kelola Kategori Transaksi</span><i data-lucide="chevron-right"></i></button>
             <button type="button" class="settings-management-row" id="openCycleModalBtn"><i data-lucide="calendar-days"></i><span>Siklus Keuangan Bulanan</span><i data-lucide="chevron-right"></i></button>
-            <div class="settings-management-row settings-backup-row">
-              <div class="settings-backup-header"><i data-lucide="database"></i><span>Backup Data</span></div>
-              <div class="settings-backup-actions">
-                <button type="button" class="btn btn-secondary" id="exportJsonBtn"><i data-lucide="download"></i><span>Export</span></button>
-                <button type="button" class="btn btn-secondary" id="importJsonBtn"><i data-lucide="upload"></i><span>Import</span></button>
-                <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
-              </div>
-            </div>
-            <button type="button" class="settings-management-row settings-delete-row" id="deleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Data Aplikasi</span><i data-lucide="chevron-right"></i></button>
           </div>
         </section>
 
@@ -421,6 +421,19 @@
           <button type="button" class="btn btn-secondary" id="pwaInstallBtn" hidden><i data-lucide="download"></i><span>Install App</span></button>
         </div>
 
+        <div class="settings-backup-card">
+          <div class="settings-backup-heading">
+            <i data-lucide="database" aria-hidden="true"></i>
+            <div><strong>Backup Data</strong><span>Simpan salinan data secara lokal</span></div>
+          </div>
+          <div class="settings-backup-actions">
+            <button type="button" class="btn btn-secondary" id="exportJsonBtn"><i data-lucide="download"></i><span>Export</span></button>
+            <button type="button" class="btn btn-secondary" id="importJsonBtn"><i data-lucide="upload"></i><span>Import</span></button>
+            <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+          </div>
+        </div>
+
+        <button type="button" class="settings-delete-link" id="deleteAllDataBtn"><i data-lucide="trash-2" aria-hidden="true"></i><span>Hapus Data Aplikasi</span></button>
       </section>
     </main>
 
@@ -723,7 +736,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=40" defer></script>
+  <script src="app.js?v=41" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
