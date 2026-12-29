@@ -25,6 +25,9 @@
         autoLockEnabled: true,
         biometricEnabled: false,
         biometricCredentialId: '',
+        readNotifIds: [],
+        dismissedNotifIds: [],
+        lastBackupAt: '',
         categories: { income: [...DEFAULT_CATEGORIES.income], expense: [...DEFAULT_CATEGORIES.expense] }
       };
     }
@@ -53,6 +56,9 @@
         autoLockEnabled: saved.autoLockEnabled === undefined ? pinEnabled : saved.autoLockEnabled === true && pinEnabled,
         biometricCredentialId,
         biometricEnabled: pinEnabled && saved.biometricEnabled === true && !!biometricCredentialId,
+        readNotifIds: Array.isArray(saved.readNotifIds) ? saved.readNotifIds.filter(id => typeof id === 'string') : [],
+        dismissedNotifIds: Array.isArray(saved.dismissedNotifIds) ? saved.dismissedNotifIds.filter(id => typeof id === 'string') : [],
+        lastBackupAt: typeof saved.lastBackupAt === 'string' ? saved.lastBackupAt : '',
         categories: {
           income: Array.isArray(categories.income) ? categories.income : defaults.categories.income,
           expense: Array.isArray(categories.expense) ? categories.expense : defaults.categories.expense
@@ -157,6 +163,9 @@
     let pinVerifyInFlight = false;
     let pinModalViewport = null;
     let pinModalViewportSync = null;
+    let activeNotifSwipe = null;
+    let openNotifSwipeId = null;
+    let suppressNotifCardClickUntil = 0;
     let biometricPlatformAvailable = false;
     let barChartInst = null;
     let donutChartInst = null;
@@ -474,6 +483,85 @@
       return [...list].sort((a, b) => `${b.date} ${b.time || '00:00'}`.localeCompare(`${a.date} ${a.time || '00:00'}`));
     }
 
+    function buildNotifications() {
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const monthTransactions = state.transactions.filter(tx => tx.date?.startsWith(monthKey));
+      const income = monthTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const expense = monthTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const items = [];
+      state.wallets.forEach(wallet => {
+        const balance = getWalletBalance(wallet.id);
+        if (balance < 50000) items.push({
+          id: `wallet-low-${wallet.id}`, type: 'warning', priority: 1, sortDate: '9999-12-31 23:59', targetTab: 'wallets',
+          title: balance < 0 ? `Saldo ${wallet.name} negatif` : `Saldo ${wallet.name} menipis`,
+          body: `Saldo saat ini ${formatRp(balance)}. Periksa atau isi ulang dompet ini.`
+        });
+      });
+      if (expense >= income && expense > 0) items.push({
+        id: `monthly-expense-${monthKey}`, type: 'alert', priority: 2, sortDate: `${monthKey}-99 23:59`, targetTab: 'stats',
+        title: 'Pengeluaran melebihi pemasukan', body: `Pengeluaran bulan ini ${formatRp(expense)} dari pemasukan ${formatRp(income)}.`
+      });
+      else if (income > 0 && expense >= income * 0.8) items.push({
+        id: `monthly-expense-${monthKey}`, type: 'warning', priority: 2, sortDate: `${monthKey}-99 23:59`, targetTab: 'stats',
+        title: 'Pengeluaran mencapai 80% pemasukan', body: `Pengeluaran bulan ini ${formatRp(expense)} dari pemasukan ${formatRp(income)}.`
+      });
+      const latestBillOrSaving = sortTxDesc(monthTransactions.filter(tx => ['Tagihan Listrik & WiFi', 'Tabungan'].includes(tx.category)))[0];
+      if (latestBillOrSaving) items.push({
+        id: `monthly-category-${latestBillOrSaving.id}`, type: 'info', priority: 3, sortDate: `${latestBillOrSaving.date} ${latestBillOrSaving.time || '00:00'}`, targetTab: 'history',
+        title: latestBillOrSaving.title, body: `${latestBillOrSaving.category} tercatat ${formatRp(latestBillOrSaving.amount)} pada ${formatDateIndo(latestBillOrSaving.date)}.`
+      });
+      if (monthTransactions.length) items.push({
+        id: `monthly-report-${monthKey}`, type: 'info', priority: 4, sortDate: `${monthKey}-00 00:00`, targetTab: 'stats',
+        title: 'Laporan bulanan siap', body: `Ada ${monthTransactions.length} transaksi bulan ini. Buka Statistik untuk melihat ringkasannya.`
+      });
+      const backupTime = Date.parse(state.settings.lastBackupAt || '');
+      if (!Number.isFinite(backupTime) || now.getTime() - backupTime > 7 * 24 * 60 * 60 * 1000) items.push({
+        id: `backup-reminder-${Number.isFinite(backupTime) ? state.settings.lastBackupAt : 'never'}`, type: 'reminder', priority: 5, sortDate: '0000-00-00 00:00', targetTab: 'settings',
+        title: 'Saatnya backup data', body: 'Ekspor backup JSON untuk menyimpan salinan data keuanganmu.'
+      });
+      const dismissed = new Set(state.settings.dismissedNotifIds || []);
+      return items.filter(item => !dismissed.has(item.id)).sort((a, b) => a.priority - b.priority || b.sortDate.localeCompare(a.sortDate)).slice(0, 10);
+    }
+
+    function updateNotifBadge() {
+      const dot = document.getElementById('notifDot');
+      if (!dot) return;
+      const readIds = new Set(state.settings.readNotifIds || []);
+      dot.hidden = !buildNotifications().some(item => !readIds.has(item.id));
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notifList');
+      if (!list) return;
+      openNotifSwipeId = null;
+      const readIds = new Set(state.settings.readNotifIds || []);
+      const items = buildNotifications();
+      list.innerHTML = items.length ? items.map(item => {
+        const read = readIds.has(item.id);
+        const safeId = escapeHtml(item.id);
+        return `<div class="notif-swipe-item" data-notif-swipe-id="${safeId}">
+          <button type="button" class="notif-swipe-action" data-notif-delete="${safeId}" aria-label="Hapus notifikasi ${escapeHtml(item.title)}"><i data-lucide="trash-2" aria-hidden="true"></i><span>Hapus</span></button>
+          <button type="button" class="notif-item-card notif-${escapeHtml(item.type)}${read ? ' is-read' : ' is-unread'}" data-notif-id="${safeId}" data-notif-tab="${escapeHtml(item.targetTab)}">
+            <span class="notif-item-indicator" aria-hidden="true"></span><span class="notif-item-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.body)}</span></span>
+          </button>
+        </div>`;
+      }).join('') : '<div class="notif-empty">Belum ada notifikasi.</div>';
+      const clearAllButton = document.getElementById('notifClearAllBtn');
+      if (clearAllButton) clearAllButton.hidden = items.length === 0;
+      updateNotifBadge();
+      if (window.lucide) lucide.createIcons({ root: list });
+    }
+
+    async function markNotificationRead(id) {
+      if (!id) return;
+      const readIds = new Set(state.settings.readNotifIds || []);
+      readIds.add(id);
+      state.settings.readNotifIds = [...readIds];
+      await saveState();
+      updateNotifBadge();
+    }
+
     function getTxIconName(tx) {
       if (tx.type === 'income') return 'arrow-down-left';
       if (tx.type === 'transfer') return 'arrow-left-right';
@@ -722,6 +810,7 @@
         if (pendingTabEntrance === 'home') staggerEntrance(listEl.querySelectorAll('.tx-row'));
         if (window.lucide) lucide.createIcons({ root: listEl });
       }
+      updateNotifBadge();
     }
 
     function renderWallets() {
@@ -1932,7 +2021,90 @@
     document.getElementById('sidebarAddBtn').onclick = () => openTxModal('expense');
     document.getElementById('sidebarThemeBtn').onclick = toggleTheme;
     document.getElementById('mobileThemeBtn').onclick = toggleTheme;
-    document.getElementById('notifBtn').onclick = () => openModal('notifModal');
+    const notifButton = document.getElementById('notifBtn');
+    if (notifButton) notifButton.onclick = () => { renderNotifications(); openModal('notifModal'); };
+    const notifList = document.getElementById('notifList');
+    if (notifList) notifList.addEventListener('click', async (event) => {
+      const deleteButton = event.target.closest('[data-notif-delete]');
+      if (deleteButton) {
+        const id = deleteButton.dataset.notifDelete;
+        state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), id])];
+        openNotifSwipeId = null;
+        await saveState();
+        renderNotifications();
+        updateNotifBadge();
+        return;
+      }
+      const itemEl = event.target.closest('[data-notif-id]');
+      if (!itemEl) return;
+      const wrapper = itemEl.closest('.notif-swipe-item');
+      if (Date.now() < suppressNotifCardClickUntil) return;
+      if (wrapper && openNotifSwipeId === wrapper.dataset.notifSwipeId) {
+        wrapper.querySelector('.notif-item-card')?.style.setProperty('transform', 'translateX(0px)');
+        openNotifSwipeId = null;
+        return;
+      }
+      const item = buildNotifications().find(entry => entry.id === itemEl.dataset.notifId);
+      if (!item) return;
+      await markNotificationRead(item.id);
+      closeModal('notifModal');
+      await switchTab(item.targetTab);
+    });
+    if (notifList) {
+      notifList.addEventListener('pointerdown', (event) => {
+        const card = event.target.closest('.notif-item-card');
+        const wrapper = card?.closest('.notif-swipe-item');
+        if (!card || !wrapper || event.button > 0) return;
+        activeNotifSwipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, card, wrapper, moved: false, base: openNotifSwipeId === wrapper.dataset.notifSwipeId ? -84 : 0 };
+      });
+      notifList.addEventListener('pointermove', (event) => {
+        if (!activeNotifSwipe || activeNotifSwipe.pointerId !== event.pointerId) return;
+        const dx = event.clientX - activeNotifSwipe.startX;
+        const dy = event.clientY - activeNotifSwipe.startY;
+        if (Math.abs(dy) > Math.abs(dx) && !activeNotifSwipe.moved) return;
+        if (Math.abs(dx) < 8) return;
+        activeNotifSwipe.moved = true;
+        const wrapperId = activeNotifSwipe.wrapper.dataset.notifSwipeId;
+        if (openNotifSwipeId && openNotifSwipeId !== wrapperId) {
+          Array.from(notifList.querySelectorAll('.notif-swipe-item')).find(item => item.dataset.notifSwipeId === openNotifSwipeId)?.querySelector('.notif-item-card')?.style.setProperty('transform', 'translateX(0px)');
+          openNotifSwipeId = null;
+        }
+        activeNotifSwipe.card.style.transition = 'none';
+        activeNotifSwipe.card.style.transform = `translateX(${Math.max(-84, Math.min(0, activeNotifSwipe.base + dx))}px)`;
+      });
+      const finishNotifSwipe = (event) => {
+        if (!activeNotifSwipe || activeNotifSwipe.pointerId !== event.pointerId) return;
+        const swipe = activeNotifSwipe;
+        activeNotifSwipe = null;
+        swipe.card.style.removeProperty('transition');
+        if (swipe.moved) {
+          const dx = event.clientX - swipe.startX;
+          const shouldOpen = swipe.base < 0 ? dx <= 0 : dx <= -36;
+          openNotifSwipeId = shouldOpen ? swipe.wrapper.dataset.notifSwipeId : null;
+          swipe.card.style.transform = shouldOpen ? 'translateX(-84px)' : 'translateX(0px)';
+          suppressNotifCardClickUntil = Date.now() + 350;
+        }
+      };
+      notifList.addEventListener('pointerup', finishNotifSwipe);
+      notifList.addEventListener('pointercancel', finishNotifSwipe);
+    }
+    const markAllReadButton = document.getElementById('notifMarkAllReadBtn');
+    if (markAllReadButton) markAllReadButton.onclick = async () => {
+      state.settings.readNotifIds = [...new Set([...(state.settings.readNotifIds || []), ...buildNotifications().map(item => item.id)])];
+      await saveState();
+      updateNotifBadge();
+      closeModal('notifModal');
+    };
+    const clearAllButton = document.getElementById('notifClearAllBtn');
+    if (clearAllButton) clearAllButton.onclick = async () => {
+      const activeIds = buildNotifications().map(item => item.id);
+      state.settings.dismissedNotifIds = [...new Set([...(state.settings.dismissedNotifIds || []), ...activeIds])];
+      openNotifSwipeId = null;
+      await saveState();
+      renderNotifications();
+      updateNotifBadge();
+      showToast('Semua notifikasi dihapus');
+    };
     document.getElementById('toggleBalanceBtn').onclick = async () => {
       state.hideBalance = !state.hideBalance;
       await saveState();
@@ -2398,7 +2570,9 @@
     // Data Management: Export / Import / Reset
     document.getElementById('exportJsonBtn').onclick = async () => {
       await openDatabase();
+      const previousBackupAt = state.settings.lastBackupAt;
       try {
+        state.settings.lastBackupAt = new Date().toISOString();
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2406,8 +2580,11 @@
         a.download = 'catat-cuan-backup.json';
         a.click();
         URL.revokeObjectURL(url);
+        await saveState();
+        updateNotifBadge();
         showToast('Backup JSON berhasil diunduh');
       } catch (err) {
+        state.settings.lastBackupAt = previousBackupAt;
         showToast('Gagal mengekspor data');
       }
     };

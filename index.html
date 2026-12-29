@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=22">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -92,7 +92,7 @@
             </button>
             <button class="hero-icon-btn" id="notifBtn" aria-label="Notifikasi">
               <i data-lucide="bell" style="width:20px;height:20px;"></i>
-              <span class="notif-dot" aria-hidden="true"></span>
+              <span class="notif-dot" id="notifDot" aria-hidden="true" hidden></span>
             </button>
           </div>
         </header>
@@ -679,18 +679,10 @@
         <h2 class="modal-title">Notifikasi</h2>
         <button class="icon-btn" data-close="notifModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
-        <div style="padding:12px;border-radius:12px;background:var(--surface-muted);">
-          <strong>Tagihan Listrik &amp; WiFi</strong><br />
-          <span style="color:var(--text-muted);">Pembayaran Desember telah tercatat dari BCA.</span>
-        </div>
-        <div style="padding:12px;border-radius:12px;background:var(--surface-muted);">
-          <strong>Laporan Keuangan Desember Siap</strong><br />
-          <span style="color:var(--text-muted);">Buka tab Statistik untuk melihat diagram arus kas dan rasio tabungan.</span>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-close="notifModal"><i data-lucide="check"></i><span>Mengerti</span></button>
+      <div class="notif-list" id="notifList"></div>
+      <div class="modal-footer notif-footer-actions">
+        <button type="button" id="notifClearAllBtn" class="notif-btn-danger-ghost"><i data-lucide="trash-2"></i><span>Hapus semua</span></button>
+        <button type="button" class="btn btn-primary" id="notifMarkAllReadBtn"><i data-lucide="check-check"></i><span>Tandai semua dibaca</span></button>
       </div>
     </div>
   </div>
@@ -718,7 +710,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=20" defer></script>
+  <script src="app.js?v=22" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">

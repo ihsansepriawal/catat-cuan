@@ -619,7 +619,47 @@
       background: #FF6B6B;
       border: 1.5px solid var(--accent);
     }
-
+    .notif-dot[hidden] { display: none; }
+    .notif-list { display: grid; gap: 10px; max-height: min(60vh, 560px); overflow-y: auto; }
+    .notif-swipe-item { position: relative; overflow: hidden; border-radius: 14px; }
+    .notif-swipe-action {
+      position: absolute; top: 0; right: 0; bottom: 0; width: 84px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; border-radius: 14px;
+      background: #ef4444; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .notif-swipe-action svg { width: 20px; height: 20px; }
+    .notif-item-card {
+      position: relative; z-index: 1; width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+      border: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 14px;
+      background: var(--surface-2, var(--surface)); color: var(--text); text-align: left; cursor: pointer;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); touch-action: pan-y;
+    }
+    .notif-item-card:hover { background: var(--accent-tint); border-color: var(--accent-light); }
+    .notif-item-card:active { transform: scale(0.99); }
+    .notif-item-card.is-unread { border-left-color: var(--accent); }
+    .notif-item-card.is-read { opacity: 0.62; }
+    .notif-item-indicator { width: 7px; height: 7px; flex: 0 0 7px; margin-top: 6px; border-radius: 50%; background: transparent; }
+    .notif-item-card.is-unread .notif-item-indicator { background: var(--accent); }
+    .notif-warning .notif-item-indicator { background: var(--warning); }
+    .notif-alert .notif-item-indicator { background: var(--danger); }
+    .notif-info .notif-item-indicator { background: var(--accent); }
+    .notif-reminder .notif-item-indicator { background: var(--text-muted); }
+    .notif-item-card.is-read .notif-item-indicator { background: transparent; }
+    .notif-item-copy { min-width: 0; display: grid; gap: 3px; }
+    .notif-item-copy strong { font-size: 13.5px; font-weight: 650; line-height: 1.35; }
+    .notif-item-card.is-unread .notif-item-copy strong { font-weight: 800; }
+    .notif-item-copy > span { color: var(--text-muted); font-size: 12.5px; line-height: 1.4; }
+    .notif-empty { padding: 18px 12px; color: var(--text-muted); font-size: 13px; text-align: center; }
+    .modal-footer.notif-footer-actions { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+    .notif-footer-actions > button { min-width: 0; min-height: 44px; height: 44px; justify-content: center; gap: 6px; padding: 0 8px; border-radius: 12px; font-size: 12px; }
+    #notifMarkAllReadBtn { grid-column: 2; }
+    .notif-btn-danger-ghost {
+      display: inline-flex; align-items: center; background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35); color: #dc2626; font-weight: 700; cursor: pointer;
+    }
+    .notif-btn-danger-ghost svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    [data-theme="dark"] .notif-btn-danger-ghost { color: #f87171; }
+    .notif-btn-danger-ghost[hidden] { display: none; }
     /* =========================================================================
        BERANDA
     ========================================================================= */
