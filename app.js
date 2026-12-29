@@ -685,7 +685,7 @@
       document.getElementById('settingsThemeToggle').checked = isDark;
       document.getElementById('sidebarThemeLabel').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
       const iconName = isDark ? 'sun' : 'moon';
-      ['sidebarThemeIcon', 'mobileThemeIcon'].forEach(id => {
+      ['sidebarThemeIcon', 'mobileThemeIcon', 'settingsThemeIcon'].forEach(id => {
         const el = document.getElementById(id);
         el?.setAttribute('data-lucide', iconName);
       });
@@ -750,7 +750,7 @@
           </div>
           <div class="tx-main">
             <div class="tx-title">${escapeHtml(tx.title)}</div>
-            <div class="tx-meta">${escapeHtml(tx.category)} | ${escapeHtml(formatDateShort(tx.date))}${tx.time ? ", " + escapeHtml(tx.time) : ""}</div>
+            <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(tx.time || '00:00')}</span></div>
           </div>
           <div class="tx-right">
             <div class="tx-amount tabular ${escapeHtml(tx.type)}">${escapeHtml(amountText)}</div>
@@ -855,11 +855,11 @@
                     <div class="tx-badge ${escapeHtml(tx.type)}"><i data-lucide="${getTxIconName(tx)}" style="width:20px;height:20px;"></i></div>
                     <div class="tx-main">
                       <div class="tx-title">${escapeHtml(tx.title)}</div>
-                      <div class="tx-meta">${escapeHtml(tx.category)} • ${escapeHtml(tx.time || '00:00')}</div>
+                      <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(tx.time || '00:00')}</span></div>
                     </div>
                     <div class="tx-right">
                       <div class="tx-amount tabular ${escapeHtml(tx.type)}">${escapeHtml(amountLabel(tx))}</div>
-                      <span class="tx-wallet-pill">${escapeHtml(walletLabel(tx))}</span>
+                      <div class="tx-wallet-tag">${escapeHtml(walletLabel(tx))}</div>
                     </div>
                   </button>
                 `).join('')}</div>
@@ -878,29 +878,53 @@
       walletsBalance.textContent = displayRp(totalBalance);
       if (pendingTabEntrance === 'wallets') animateBalanceCount(walletsBalance, totalBalance);
       document.getElementById('walletsCountMeta').textContent = `${state.wallets.length} dompet aktif`;
-      const iconMap = { Bank: 'landmark', 'E-Wallet': 'smartphone', Tunai: 'banknote' };
-      document.getElementById('walletGrid').innerHTML = state.wallets.map(w => {
-        const balance = getWalletBalance(w.id);
-        return `
-          <div class="wallet-row">
-            <div class="wallet-icon"><i data-lucide="${iconMap[w.type] || 'wallet'}" style="width:20px;height:20px;"></i></div>
-            <div class="wallet-row-main">
-              <div class="wallet-name">${escapeHtml(w.name)}</div>
-              <div class="wallet-sub">${escapeHtml(w.type)} | ${escapeHtml(w.account || 'Akun aktif')}</div>
-              <div class="wallet-bal tabular${balance < 0 ? ' negative' : ''}">${displayRp(balance)}</div>
-            </div>
-            <div class="wallet-btns">
-              <button type="button" class="wallet-icon-btn" data-edit-wallet="${escapeHtml(w.id)}" title="Edit dompet" aria-label="Edit dompet">
-                <i data-lucide="pencil" style="width:16px;height:16px;"></i>
-              </button>
-              <button type="button" class="wallet-icon-btn" data-quick-transfer="${escapeHtml(w.id)}" title="Transfer dari dompet" aria-label="Transfer dari dompet">
-                <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-      if (pendingTabEntrance === 'wallets') staggerEntrance(document.querySelectorAll('#walletGrid .wallet-row'));
+      const walletsListEl = document.getElementById('walletGrid');
+      const walletGroups = [
+        { type: 'Bank', label: 'BANK', icon: 'landmark' },
+        { type: 'E-Wallet', label: 'E-WALLET', icon: 'smartphone' },
+        { type: 'Tunai', label: 'TUNAI', icon: 'banknote' }
+      ];
+      walletsListEl.innerHTML = state.wallets.length
+        ? walletGroups.map(group => {
+          const groupWallets = state.wallets.filter(wallet => wallet.type === group.type);
+          if (!groupWallets.length) return '';
+          return `
+            <section class="wallet-group" aria-label="${group.label} (${groupWallets.length})">
+              <h2 class="wallet-group-header">${group.label} (${groupWallets.length})</h2>
+              <div class="wallet-group-items">
+                ${groupWallets.map(w => {
+                  const balance = getWalletBalance(w.id);
+                  const accountDigits = String(w.account || '').replace(/\D/g, '');
+                  const maskedAccount = accountDigits.length >= 4
+                    ? `•••• ${accountDigits.slice(-4)}`
+                    : (w.type || 'Dompet');
+                  const amount = state.hideBalance ? 'Rp •••••' : formatRp(balance);
+                  return `
+                    <div class="wallet-row">
+                      <div class="wallet-icon"><i data-lucide="${group.icon}" aria-hidden="true"></i></div>
+                      <div class="wallet-row-main">
+                        <div class="wallet-name">${escapeHtml(w.name)}</div>
+                        <div class="wallet-sub">${escapeHtml(maskedAccount)}</div>
+                        <div class="wallet-bal tabular${balance < 0 && !state.hideBalance ? ' negative' : ''}">${escapeHtml(amount)}</div>
+                      </div>
+                      <div class="wallet-btns">
+                        <button type="button" class="wallet-icon-btn" data-edit-wallet="${escapeHtml(w.id)}" title="Edit dompet" aria-label="Edit ${escapeHtml(w.name)}">
+                          <i data-lucide="pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="wallet-icon-btn" data-quick-transfer="${escapeHtml(w.id)}" title="Transfer dari dompet" aria-label="Transfer dari ${escapeHtml(w.name)}">
+                          <i data-lucide="arrow-left-right" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          `;
+        }).join('')
+        : '<div class="empty-state wallet-empty-state"><div class="empty-icon"><i data-lucide="wallet"></i></div><p class="page-sub">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</p></div>';
+      if (pendingTabEntrance === 'wallets') staggerEntrance(walletsListEl.querySelectorAll('.wallet-row'));
+      if (window.lucide) lucide.createIcons({ root: walletsListEl });
     }
 
     function animateBalanceCount(element, target) {
@@ -991,15 +1015,15 @@
       document.getElementById('statsKpiGrid').innerHTML = `
         <div class="kpi-card">
           <div class="kpi-label">Total Pemasukan (${escapeHtml(periodLabel)})</div>
-          <div class="kpi-val tabular" style="color:var(--success);">${displayRp(totals.inc)}</div>
+          <div class="kpi-val tabular" style="color:var(--success-text);">${displayRp(totals.inc)}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Total Pengeluaran (${escapeHtml(periodLabel)})</div>
-          <div class="kpi-val tabular" style="color:var(--danger);">${displayRp(totals.exp)}</div>
+          <div class="kpi-val tabular" style="color:var(--danger-text);">${displayRp(totals.exp)}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Arus Kas Bersih</div>
-          <div class="kpi-val tabular" style="color:${totals.net >= 0 ? 'var(--accent)' : 'var(--danger)'};">${displayRp(totals.net)}</div>
+          <div class="kpi-val tabular" style="color:${totals.net >= 0 ? 'var(--accent-text)' : 'var(--danger-text)'};">${displayRp(totals.net)}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Rasio Tabungan</div>
@@ -1047,6 +1071,7 @@
       const barExpenseActive = css.getPropertyValue('--chart-expense-active').trim();
       const chartMuted = css.getPropertyValue('--chart-muted').trim();
       const accent = css.getPropertyValue('--accent').trim();
+      const accentText = css.getPropertyValue('--accent-text').trim();
       const success = css.getPropertyValue('--success').trim();
       const textMuted = css.getPropertyValue('--text-muted').trim();
       const borderCol = css.getPropertyValue('--border').trim();
@@ -1094,7 +1119,7 @@
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: textMuted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { family: 'Plus Jakarta Sans', size: 10.5, weight: '600' } }
+              ticks: { color: textMuted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
             },
             y: {
               beginAtZero: true,
@@ -1103,7 +1128,7 @@
                 color: textMuted,
                 maxTicksLimit: 3,
                 maxRotation: 0,
-                font: { family: 'Plus Jakarta Sans', size: 10 },
+                font: { family: 'Plus Jakarta Sans', size: 11 },
                 callback: v => state.hideBalance ? '•••' : (v >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
@@ -1196,7 +1221,7 @@
       growthBadge.textContent = state.hideBalance
         ? `${String.fromCharCode(0x2022).repeat(3)}%`
         : (balanceGrowth === null ? '—' : `${balanceGrowth > 0 ? '+' : ''}${Math.round(balanceGrowth)}%`);
-      growthBadge.style.color = balanceGrowth === null ? textMuted : (balanceGrowth >= 0 ? success : 'var(--danger)');
+      growthBadge.style.color = balanceGrowth === null ? textMuted : (balanceGrowth >= 0 ? 'var(--success-text)' : 'var(--danger-text)');
       const trendCanvas = document.getElementById('trendBalanceChart');
       if (trendChartInst) trendChartInst.destroy();
       const trendActiveLabelPlugin = {
@@ -1206,8 +1231,8 @@
           if (!point) return;
           const { ctx, chartArea } = chart;
           ctx.save();
-          ctx.fillStyle = accent;
-          ctx.font = `700 10px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillStyle = accentText;
+          ctx.font = `700 11px 'Plus Jakarta Sans', sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           const label = state.hideBalance ? hiddenBalance : compactTrendBalance;
@@ -1273,7 +1298,7 @@
                 count: 3,
                 maxTicksLimit: 3,
                 maxRotation: 0,
-                font: { family: 'Plus Jakarta Sans', size: 10 },
+                font: { family: 'Plus Jakarta Sans', size: 11 },
                 callback: v => state.hideBalance ? '•••' : (Math.abs(v) >= 1000000 ? (v / 1000000).toFixed(0) + 'jt' : (v / 1000) + 'rb')
               }
             }
@@ -2017,10 +2042,8 @@
       }
     });
 
-    document.getElementById('setupDarkModeToggle').onchange = (e) => {
-      state.theme = e.target.checked ? 'dark' : 'light';
-      applyTheme();
-      saveUIPreferences();
+    document.getElementById('setupDarkModeToggle').onchange = async (e) => {
+      await setThemeWithTransition(e.target.checked ? 'dark' : 'light', e);
     };
 
     document.getElementById('setupForm').onsubmit = async (e) => {
@@ -2069,10 +2092,74 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    async function toggleTheme() {
-      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    let themeTransitionCleanupTimer = 0;
+    let themeIconCleanupTimer = 0;
+    async function setThemeWithTransition(nextTheme, event) {
+      const root = document.documentElement;
+      const eventTarget = event?.target instanceof Element ? event.target : null;
+      const themeButton = eventTarget?.closest('#mobileThemeBtn, #sidebarThemeBtn');
+      const themeSwitch = eventTarget?.closest('#settingsThemeToggle, #setupDarkModeToggle')?.closest('.switch');
+      const originElement = themeButton || themeSwitch || (event?.currentTarget instanceof Element ? event.currentTarget : null);
+      const bounds = originElement?.getBoundingClientRect();
+      const x = bounds && bounds.width && bounds.height ? bounds.left + bounds.width / 2 : window.innerWidth / 2;
+      const y = bounds && bounds.width && bounds.height ? bounds.top + bounds.height / 2 : window.innerHeight / 2;
+      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+      root.style.setProperty('--theme-x', `${x}px`);
+      root.style.setProperty('--theme-y', `${y}px`);
+      root.style.setProperty('--theme-r', `${radius}px`);
+      window.clearTimeout(themeTransitionCleanupTimer);
+      root.classList.remove('theme-transitioning');
+
+      window.clearTimeout(themeIconCleanupTimer);
+      document.querySelectorAll('.theme-icon-rotating').forEach(element => element.classList.remove('theme-icon-rotating'));
+      const settingsCard = eventTarget?.closest('#settingsThemeToggle')?.closest('.settings-quick-card');
+      const updateTheme = () => {
+        state.theme = nextTheme;
+        renderAll();
+        saveUIPreferences();
+        themeButton?.classList.add('theme-icon-rotating');
+        settingsCard?.classList.add('theme-icon-rotating');
+        themeIconCleanupTimer = window.setTimeout(() => {
+          themeButton?.classList.remove('theme-icon-rotating');
+          settingsCard?.classList.remove('theme-icon-rotating');
+        }, 360);
+      };
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let viewTransitionUpdate = Promise.resolve();
+      let viewTransitionFinished = Promise.resolve();
+      if (typeof document.startViewTransition === 'function' && !reducedMotion) {
+        const transition = document.startViewTransition(updateTheme);
+        viewTransitionUpdate = transition.updateCallbackDone.catch(() => {});
+        viewTransitionFinished = transition.finished.catch(() => {});
+        transition.ready.then(() => {
+          root.animate(
+            [
+              { clipPath: `circle(0px at ${x}px ${y}px)` },
+              { clipPath: `circle(${radius}px at ${x}px ${y}px)` }
+            ],
+            { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => {});
+      } else {
+        if (!reducedMotion) {
+          window.clearTimeout(themeTransitionCleanupTimer);
+          root.classList.add('theme-transitioning');
+        }
+        updateTheme();
+        if (!reducedMotion) {
+          themeTransitionCleanupTimer = window.setTimeout(() => root.classList.remove('theme-transitioning'), 300);
+        }
+      }
+
+      await viewTransitionUpdate;
       await saveState();
-      renderAll();
+      await viewTransitionFinished;
+    }
+
+    async function toggleTheme(event) {
+      const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
+      await setThemeWithTransition(nextTheme, event);
       showToast(state.theme === 'dark' ? 'Mode Gelap aktif' : 'Mode Terang aktif');
     }
 
@@ -2228,9 +2315,7 @@
 
     document.getElementById('settingsThemeToggle').onchange = async (e) => {
       triggerHaptic(10);
-      state.theme = e.target.checked ? 'dark' : 'light';
-      await saveState();
-      renderAll();
+      await setThemeWithTransition(e.target.checked ? 'dark' : 'light', e);
     };
     document.getElementById('autoLockToggle').onchange = async (e) => {
       if (!state.settings.pinEnabled || !state.settings.pinHash) {

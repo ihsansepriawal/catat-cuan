@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=31">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -176,23 +176,22 @@
         <div class="page-header">
           <div>
             <h1 class="page-title">Dompet</h1>
-            <p class="page-sub">Kelola seluruh rekening, e-wallet, dan uang tunai</p>
+            <p class="page-sub">Kelola rekening &amp; e-wallet</p>
           </div>
-        </div>
-
-        <div class="wallet-top-actions">
-          <button class="btn btn-primary" id="addWalletBtn" aria-label="Tambah Dompet">
-            <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Tambah</span>
-          </button>
-          <button class="btn btn-secondary" id="walletsTransferBtn" aria-label="Transfer Antar Dompet">
-            <i data-lucide="arrow-left-right" style="width:16px;height:16px;"></i><span>Transfer</span>
-          </button>
         </div>
 
         <div class="hero-card">
           <div class="balance-label-row">Total Aset Bersih</div>
           <div class="balance-amount tabular" id="walletsTotalNet">Rp 0</div>
           <div class="balance-meta" id="walletsCountMeta" style="margin-bottom:0;">5 dompet aktif</div>
+          <div class="wallet-hero-actions">
+            <button class="btn btn-primary" id="addWalletBtn" aria-label="Tambah Dompet">
+              <i data-lucide="plus" aria-hidden="true"></i><span>Tambah</span>
+            </button>
+            <button class="btn btn-secondary" id="walletsTransferBtn" aria-label="Transfer Antar Dompet">
+              <i data-lucide="arrow-left-right" aria-hidden="true"></i><span>Transfer</span>
+            </button>
+          </div>
         </div>
 
         <div class="wallet-grid" id="walletGrid"></div>
@@ -292,7 +291,7 @@
         <div class="history-toolbar-row">
           <div class="search-wrap">
             <i data-lucide="search"></i>
-            <input type="search" id="historySearch" class="input search-input" placeholder="Cari transaksi, kategori, atau catatan..." />
+            <input type="search" id="historySearch" class="input search-input" placeholder="Cari transaksi..." />
           </div>
           <button type="button" id="openHistoryFilterBtn" aria-label="Filter transaksi" title="Filter transaksi">
             <i data-lucide="sliders-horizontal"></i><span id="historyFilterDot" class="filter-active-dot" hidden></span>
@@ -352,7 +351,7 @@
           <h2 class="settings-section-title">Pengaturan Cepat</h2>
           <div class="settings-quick-grid">
             <div class="settings-quick-card">
-              <div class="settings-quick-top"><i data-lucide="moon"></i><label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label></div>
+              <div class="settings-quick-top"><i data-lucide="moon" id="settingsThemeIcon"></i><label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label></div>
               <div class="settings-quick-meta"><strong>Mode Gelap</strong><span id="settingsThemeStatus">Terang</span></div>
             </div>
             <div class="settings-quick-card">
@@ -710,7 +709,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=25" defer></script>
+  <script src="app.js?v=31" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
