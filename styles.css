@@ -2097,6 +2097,10 @@
     .settings-security-row .switch { width: 40px; height: 24px; flex: 0 0 40px; }
     .settings-security-row .switch .slider::before { width: 18px; height: 18px; left: 3px; bottom: 3px; }
     .settings-security-row .switch input:checked + .slider::before { transform: translateX(16px); }
+    .settings-security-action-row { min-height: 70px; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--border); }
+    .settings-security-action-row > svg { width: 19px; height: 19px; flex: 0 0 19px; color: var(--accent); }
+    .settings-security-action-row .settings-row-copy strong { font-size: 12px; }
+    .settings-security-action-row .btn { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 11px; }
     .settings-preferences-card .settings-management-row { border: 0; }
     .settings-preferences-card .settings-management-row + .settings-management-row { border-top: 1px solid var(--border); }
     .settings-backup-card { margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
@@ -2165,12 +2169,23 @@
     .pin-forgot-modal { z-index: 10000; pointer-events: auto; }
     .pin-forgot-modal.open { position: fixed; inset: 0; display: flex; z-index: 10000; pointer-events: auto; }
     .pin-forgot-modal .modal-sheet { pointer-events: auto; }
+    #pinSetupModal.pin-recovery-reset.open { z-index: 10002; pointer-events: auto; }
+    #pinSetupModal.pin-recovery-reset .modal-sheet { pointer-events: auto; }
     #deleteAllDataModal.pin-forgot-confirm { z-index: 10001; pointer-events: auto; }
     #deleteAllDataModal.pin-forgot-confirm.open { position: fixed; inset: 0; display: flex; z-index: 10001; pointer-events: auto; }
     #deleteAllDataModal.pin-forgot-confirm .modal-sheet { pointer-events: auto; }
     .pin-forgot-copy { margin-bottom: 18px; line-height: 1.55; }
     .pin-forgot-actions { flex-direction: column; }
     .pin-forgot-actions .btn { width: 100%; }
+    .recovery-code-error { min-height: 0; margin-top: 7px; }
+    .recovery-code-sheet { max-width: 420px; }
+    .recovery-code-once-copy { margin-bottom: 14px; line-height: 1.5; }
+    .recovery-code-value { display: block; width: 100%; margin-bottom: 12px; padding: 16px 10px; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-muted); color: var(--text); text-align: center; font-family: inherit; font-size: clamp(20px, 6vw, 26px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; -webkit-user-select: text; user-select: text; }
+    .recovery-code-copy-btn { width: 100%; min-height: 42px; justify-content: center; border-radius: 999px; }
+    .recovery-code-confirm { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 12px; color: var(--text); font-size: 13px; font-weight: 600; }
+    .recovery-code-confirm input { width: 18px; height: 18px; flex: 0 0 18px; accent-color: var(--accent); }
+    .recovery-code-footer { margin-top: 8px; }
+    .recovery-code-footer .btn { width: 100%; justify-content: center; }
     @media (max-width: 360px) {
       .pin-keypad { grid-template-columns: repeat(3, 64px); gap: 14px; }
       .pin-key { width: 64px; height: 64px; }

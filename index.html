@@ -402,6 +402,11 @@
               <div class="settings-row-copy"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
               <label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label>
             </div>
+            <div class="settings-security-action-row" id="recoveryCodeSettingsRow" hidden>
+              <i data-lucide="key-round" aria-hidden="true"></i>
+              <div class="settings-row-copy"><strong>Buat Ulang Recovery Code</strong><span>Verifikasi PIN saat ini diperlukan</span></div>
+              <button type="button" class="btn btn-secondary" id="regenerateRecoveryCodeBtn">Buat Ulang</button>
+            </div>
           </div>
         </section>
 
@@ -736,16 +741,41 @@
     </section>
   </div>
 
-  <script src="app.js?v=43" defer></script>
+  <script src="app.js?v=44" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
       <div class="modal-header"><h2 class="modal-title" id="forgotPinTitle">Lupa PIN?</h2><button type="button" class="icon-btn" data-close="forgotPinModal" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <p class="page-sub pin-forgot-copy">PIN disimpan hanya di perangkat ini. Kamu bisa menghapus PIN untuk membuka dashboard, atau melanjutkan ke konfirmasi reset seluruh data aplikasi.</p>
-      <div class="modal-footer pin-forgot-actions">
-        <button type="button" class="btn btn-secondary" id="resetPinOnlyBtn"><i data-lucide="unlock-keyhole"></i><span>Reset PIN saja</span></button>
-        <button type="button" class="btn btn-danger" id="resetDataFromPinBtn"><i data-lucide="trash-2"></i><span>Reset data aplikasi</span></button>
+      <div id="forgotPinChoices">
+        <p class="page-sub pin-forgot-copy">Gunakan Recovery Code untuk membuat PIN baru tanpa menghapus data. Jika kode hilang, kamu dapat menghapus seluruh data lokal dan mengatur aplikasi dari awal.</p>
+        <div class="modal-footer pin-forgot-actions">
+          <button type="button" class="btn btn-primary" id="useRecoveryCodeBtn"><i data-lucide="key-round"></i><span>Gunakan Recovery Code</span></button>
+          <button type="button" class="btn btn-danger" id="resetDataFromPinBtn"><i data-lucide="trash-2"></i><span>Hapus Data &amp; Reset Aplikasi</span></button>
+        </div>
       </div>
+      <div id="forgotRecoveryPanel" hidden>
+        <p class="page-sub pin-forgot-copy">Masukkan Recovery Code yang disimpan saat PIN dibuat.</p>
+        <form id="forgotRecoveryForm" novalidate>
+          <label class="form-label" for="forgotRecoveryCodeInput">Recovery Code</label>
+          <input class="input recovery-code-input" id="forgotRecoveryCodeInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" />
+          <p class="form-error recovery-code-error" id="forgotRecoveryError" role="alert" aria-live="polite"></p>
+          <div class="modal-footer pin-forgot-actions">
+            <button type="button" class="btn btn-secondary" id="backToForgotChoicesBtn"><i data-lucide="arrow-left"></i><span>Kembali</span></button>
+            <button type="submit" class="btn btn-primary"><i data-lucide="unlock-keyhole"></i><span>Verifikasi Kode</span></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="recoveryCodeModal" role="dialog" aria-modal="true" aria-labelledby="recoveryCodeTitle">
+    <div class="modal-sheet recovery-code-sheet">
+      <div class="modal-header"><h2 class="modal-title" id="recoveryCodeTitle">Simpan Recovery Code</h2></div>
+      <p class="page-sub recovery-code-once-copy">Kode ini hanya ditampilkan sekali. Simpan di tempat aman agar kamu dapat membuat PIN baru jika lupa.</p>
+      <code class="recovery-code-value" id="recoveryCodeValue"></code>
+      <button type="button" class="btn btn-secondary recovery-code-copy-btn" id="copyRecoveryCodeBtn"><i data-lucide="copy"></i><span>Salin Kode</span></button>
+      <label class="recovery-code-confirm"><input type="checkbox" id="recoveryCodeSavedCheckbox" /><span>Saya sudah menyimpan kode ini</span></label>
+      <div class="modal-footer recovery-code-footer"><button type="button" class="btn btn-primary" id="recoveryCodeDoneBtn" disabled><i data-lucide="check"></i><span>Selesai</span></button></div>
     </div>
   </div>
 

@@ -22,6 +22,8 @@
         pinEnabled: false,
         pinHash: '',
         pinLength: 0,
+        recoveryCodeHash: '',
+        recoveryCodeSalt: '',
         autoLockEnabled: true,
         biometricEnabled: false,
         biometricCredentialId: '',
@@ -54,6 +56,8 @@
         pinEnabled,
         pinHash: typeof saved.pinHash === 'string' ? saved.pinHash : '',
         pinLength: saved.pinHash ? PIN_LENGTH : 0,
+        recoveryCodeHash: typeof saved.recoveryCodeHash === 'string' && /^[0-9a-f]{64}$/i.test(saved.recoveryCodeHash) ? saved.recoveryCodeHash.toLowerCase() : '',
+        recoveryCodeSalt: typeof saved.recoveryCodeSalt === 'string' && /^[0-9a-f]{32}$/i.test(saved.recoveryCodeSalt) ? saved.recoveryCodeSalt.toLowerCase() : '',
         autoLockEnabled: saved.autoLockEnabled === undefined ? pinEnabled : saved.autoLockEnabled === true && pinEnabled,
         biometricCredentialId,
         biometricEnabled: pinEnabled && saved.biometricEnabled === true && !!biometricCredentialId,
@@ -160,6 +164,8 @@
     let txModalType = 'expense';
     let historyType = 'all';
     let pinFlow = 'setup';
+    let pendingRecoveryCode = '';
+    let recoveryCodeCloseAllowed = false;
     let pinStep = 1;
     let draftPin = '';
     let pinBuffer = '';
@@ -1699,6 +1705,8 @@
       document.getElementById('settingsPinToggle').checked = state.settings.pinEnabled;
       document.getElementById('settingsThemeStatus').textContent = state.theme === 'dark' ? 'Aktif' : 'Terang';
       document.getElementById('settingsPinStatus').textContent = state.settings.pinEnabled ? 'Aktif' : 'Nonaktif';
+      const recoveryCodeSettingsRow = document.getElementById('recoveryCodeSettingsRow');
+      if (recoveryCodeSettingsRow) recoveryCodeSettingsRow.hidden = !(state.settings.pinEnabled && state.settings.pinHash);
       syncBiometricSettingsUI();
       document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
       document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
@@ -1793,15 +1801,26 @@
     function syncRecoveryModalAccessibility() {
       const lockOverlay = document.getElementById('pinLockOverlay');
       const forgotOpen = document.getElementById('forgotPinModal').classList.contains('open');
+      const pinSetupModal = document.getElementById('pinSetupModal');
+      const recoveryPinOpen = pinSetupModal.classList.contains('open') && pinSetupModal.classList.contains('pin-recovery-reset');
       const deleteModal = document.getElementById('deleteAllDataModal');
       const deleteConfirmOpen = deleteModal.classList.contains('open') && deleteModal.classList.contains('pin-forgot-confirm');
-      if (!lockOverlay.hidden && (forgotOpen || deleteConfirmOpen)) {
+      if (!lockOverlay.hidden && (forgotOpen || deleteConfirmOpen || recoveryPinOpen)) {
         lockOverlay.setAttribute('aria-hidden', 'true');
         lockOverlay.style.pointerEvents = 'none';
       } else {
         lockOverlay.removeAttribute('aria-hidden');
         lockOverlay.style.removeProperty('pointer-events');
       }
+    }
+
+    function showRecoveryCodeModal(code) {
+      pendingRecoveryCode = code;
+      recoveryCodeCloseAllowed = false;
+      document.getElementById('recoveryCodeValue').textContent = code;
+      document.getElementById('recoveryCodeSavedCheckbox').checked = false;
+      document.getElementById('recoveryCodeDoneBtn').disabled = true;
+      openModal('recoveryCodeModal');
     }
 
     function openModal(id) {
@@ -1822,6 +1841,7 @@
     }
     function closeModal(id) {
       const modal = document.getElementById(id);
+      if (id === 'recoveryCodeModal' && !recoveryCodeCloseAllowed) return;
       if (modal.contains(document.activeElement)) document.activeElement.blur?.();
       modal.classList.remove('open');
       if (!document.querySelector('.modal-backdrop.open')) {
@@ -1829,7 +1849,29 @@
         document.body.classList.remove('keyboard-open');
       }
       if (id === 'pinSetupModal') stopPinModalViewportSync();
-      if (id === 'deleteAllDataModal') document.getElementById(id).classList.remove('pin-forgot-confirm');
+      if (id === 'pinSetupModal') modal.classList.remove('pin-recovery-reset');
+      if (id === 'forgotPinModal') {
+        document.getElementById('forgotRecoveryPanel').hidden = true;
+        document.getElementById('forgotPinChoices').hidden = false;
+        document.getElementById('forgotRecoveryCodeInput').value = '';
+        document.getElementById('forgotRecoveryError').textContent = '';
+      }
+      if (id === 'recoveryCodeModal') {
+        pendingRecoveryCode = '';
+        recoveryCodeCloseAllowed = false;
+        document.getElementById('recoveryCodeValue').textContent = '';
+        document.getElementById('recoveryCodeSavedCheckbox').checked = false;
+        document.getElementById('recoveryCodeDoneBtn').disabled = true;
+      }
+      if (id === 'deleteAllDataModal') {
+        const wasForgotPinReset = modal.classList.contains('pin-forgot-confirm');
+        modal.classList.remove('pin-forgot-confirm');
+        if (wasForgotPinReset) {
+          modal.querySelector('.modal-title').textContent = 'Hapus Semua Data?';
+          document.getElementById('confirmDeleteAllDataBtn').innerHTML = '<i data-lucide="trash-2"></i><span>Hapus Semua</span>';
+          if (window.lucide) lucide.createIcons({ root: modal });
+        }
+      }
       if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
         document.getElementById('settingsPinToggle').checked = false;
       }
@@ -1902,12 +1944,127 @@
       return difference === 0;
     }
 
+    function sha256Fallback(text) {
+      const encoded = window.TextEncoder
+        ? new TextEncoder().encode(text)
+        : Uint8Array.from(unescape(encodeURIComponent(text)), char => char.charCodeAt(0));
+      const blockLength = Math.ceil((encoded.length + 9) / 64) * 64;
+      const message = new Uint8Array(blockLength);
+      message.set(encoded);
+      message[encoded.length] = 0x80;
+      const bitLength = encoded.length * 8;
+      message[blockLength - 4] = bitLength >>> 24;
+      message[blockLength - 3] = bitLength >>> 16;
+      message[blockLength - 2] = bitLength >>> 8;
+      message[blockLength - 1] = bitLength;
+
+      const constants = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      const hash = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+      const rotateRight = (value, amount) => (value >>> amount) | (value << (32 - amount));
+
+      for (let offset = 0; offset < message.length; offset += 64) {
+        const words = new Uint32Array(64);
+        for (let index = 0; index < 16; index++) {
+          const position = offset + index * 4;
+          words[index] = ((message[position] << 24) | (message[position + 1] << 16) | (message[position + 2] << 8) | message[position + 3]) >>> 0;
+        }
+        for (let index = 16; index < 64; index++) {
+          const x = words[index - 15];
+          const y = words[index - 2];
+          const sigma0 = rotateRight(x, 7) ^ rotateRight(x, 18) ^ (x >>> 3);
+          const sigma1 = rotateRight(y, 17) ^ rotateRight(y, 19) ^ (y >>> 10);
+          words[index] = (words[index - 16] + sigma0 + words[index - 7] + sigma1) >>> 0;
+        }
+
+        let [a, b, c, d, e, f, g, h] = hash;
+        for (let index = 0; index < 64; index++) {
+          const sum1 = rotateRight(e, 6) ^ rotateRight(e, 11) ^ rotateRight(e, 25);
+          const choose = (e & f) ^ (~e & g);
+          const temp1 = (h + sum1 + choose + constants[index] + words[index]) >>> 0;
+          const sum0 = rotateRight(a, 2) ^ rotateRight(a, 13) ^ rotateRight(a, 22);
+          const majority = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (sum0 + majority) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        hash[0] = (hash[0] + a) >>> 0; hash[1] = (hash[1] + b) >>> 0;
+        hash[2] = (hash[2] + c) >>> 0; hash[3] = (hash[3] + d) >>> 0;
+        hash[4] = (hash[4] + e) >>> 0; hash[5] = (hash[5] + f) >>> 0;
+        hash[6] = (hash[6] + g) >>> 0; hash[7] = (hash[7] + h) >>> 0;
+      }
+      return hash.map(value => value.toString(16).padStart(8, '0')).join('');
+    }
+
+    async function hashSecret(text, salt) {
+      const source = `${salt}:${text}`;
+      if (window.crypto?.subtle && window.TextEncoder) {
+        try {
+          const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+          return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        } catch (err) {}
+      }
+      return sha256Fallback(source);
+    }
+
+    function generateRecoveryCode() {
+      if (!window.crypto?.getRandomValues) throw new Error('Secure random generation is unavailable');
+      const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      const limit = 256 - (256 % alphabet.length);
+      let raw = '';
+      while (raw.length < 12) {
+        const bytes = new Uint8Array(24);
+        window.crypto.getRandomValues(bytes);
+        for (const byte of bytes) {
+          if (byte < limit) raw += alphabet[byte % alphabet.length];
+          if (raw.length === 12) break;
+        }
+      }
+      return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+    }
+
+    function normalizeRecoveryCode(code) {
+      return String(code || '').toUpperCase().replace(/[\s-]/g, '');
+    }
+
+    function generateRecoverySalt() {
+      if (!window.crypto?.getRandomValues) throw new Error('Secure random generation is unavailable');
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function createRecoveryCodeRecord() {
+      const code = generateRecoveryCode();
+      const salt = generateRecoverySalt();
+      const hash = await hashSecret(normalizeRecoveryCode(code), salt);
+      return { code, salt, hash };
+    }
+
+    function constantTimeTextEqual(left, right) {
+      if (typeof left !== 'string' || typeof right !== 'string' || left.length !== right.length) return false;
+      let difference = 0;
+      for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+      return difference === 0;
+    }
+
     function setPinModalMode(mode) {
       pinFlow = mode;
       pinStep = 1;
       draftPin = '';
-      const isSetup = mode === 'setup';
-      document.getElementById('pinModalTitle').textContent = isSetup ? 'Atur PIN' : 'Nonaktifkan Kunci PIN';
+      const pinModal = document.getElementById('pinSetupModal');
+      pinModal.classList.toggle('pin-recovery-reset', mode === 'recovery-reset');
+      document.getElementById('pinModalTitle').textContent = mode === 'setup'
+        ? 'Atur PIN'
+        : (mode === 'recovery-reset' ? 'Buat PIN Baru' : (mode === 'verify-recovery' ? 'Verifikasi PIN' : 'Nonaktifkan Kunci PIN'));
       document.getElementById('pinPrimaryInput').value = '';
       renderPinSetupStep();
       updatePinSetupDisplay();
@@ -1935,25 +2092,29 @@
 
     function renderPinSetupStep() {
       const isSetup = pinFlow === 'setup';
-      document.getElementById('pinStepProgress').hidden = !isSetup;
-      document.getElementById('pinPrimaryLabel').textContent = !isSetup
+      const isNewPinFlow = isSetup || pinFlow === 'recovery-reset';
+      document.getElementById('pinStepProgress').hidden = !isNewPinFlow;
+      document.getElementById('pinPrimaryLabel').textContent = !isNewPinFlow
         ? `Masukkan PIN saat ini (${PIN_LENGTH} digit)`
         : (pinStep === 1 ? `Masukkan PIN baru (${PIN_LENGTH} digit)` : `Ulangi PIN (${PIN_LENGTH} digit)`);
       document.getElementById('pinStepHelp').textContent = !isSetup
-        ? 'Masukkan PIN untuk menonaktifkan Kunci PIN.'
+        ? (pinFlow === 'verify-recovery' ? 'Verifikasi PIN saat ini untuk membuat ulang Recovery Code.' : 'Masukkan PIN untuk menonaktifkan Kunci PIN.')
         : (pinStep === 1 ? 'Pilih PIN 6 digit untuk akun kamu.' : 'Masukkan PIN yang sama untuk konfirmasi.');
+      if (pinFlow === 'recovery-reset') document.getElementById('pinStepHelp').textContent = pinStep === 1
+        ? 'Buat PIN 6 digit baru untuk membuka aplikasi.'
+        : 'Masukkan PIN baru yang sama untuk konfirmasi.';
       document.getElementById('pinStepText').textContent = pinStep === 1
         ? 'Langkah 1 dari 2: Buat PIN'
         : 'Langkah 2 dari 2: Konfirmasi PIN';
       document.querySelectorAll('[data-pin-step-dot]').forEach((dot, index) => {
-        dot.classList.toggle('is-complete', isSetup && index < pinStep - 1);
-        dot.classList.toggle('is-active', isSetup && index === pinStep - 1);
+        dot.classList.toggle('is-complete', isNewPinFlow && index < pinStep - 1);
+        dot.classList.toggle('is-active', isNewPinFlow && index === pinStep - 1);
       });
-      document.getElementById('pinStepCancel').hidden = isSetup && pinStep === 2;
-      document.getElementById('pinStepBack').hidden = !isSetup || pinStep !== 2;
-      document.getElementById('pinStepNext').hidden = !isSetup || pinStep !== 1;
-      document.getElementById('pinStepSave').hidden = !isSetup || pinStep !== 2;
-      document.getElementById('pinVerifySubmit').hidden = isSetup;
+      document.getElementById('pinStepCancel').hidden = isNewPinFlow && pinStep === 2;
+      document.getElementById('pinStepBack').hidden = !isNewPinFlow || pinStep !== 2;
+      document.getElementById('pinStepNext').hidden = !isNewPinFlow || pinStep !== 1;
+      document.getElementById('pinStepSave').hidden = !isNewPinFlow || pinStep !== 2;
+      document.getElementById('pinVerifySubmit').hidden = isNewPinFlow;
     }
 
     function clearPinEntry() {
@@ -2685,7 +2846,7 @@
       }
     }
     function advancePinSetupStep() {
-      if (pinFlow !== 'setup' || pinStep !== 1) return;
+      if (!['setup', 'recovery-reset'].includes(pinFlow) || pinStep !== 1) return;
       const value = pinPrimaryInput.value;
       if (value.length !== PIN_LENGTH || !/^\d+$/.test(value)) {
         showPinModalError(`PIN harus terdiri dari ${PIN_LENGTH} digit.`);
@@ -2718,7 +2879,8 @@
     document.getElementById('pinSetupForm').onsubmit = async (e) => {
       e.preventDefault();
       const primary = pinPrimaryInput.value;
-      if (pinFlow === 'setup' && pinStep === 1) {
+      const isNewPinFlow = pinFlow === 'setup' || pinFlow === 'recovery-reset';
+      if (isNewPinFlow && pinStep === 1) {
         advancePinSetupStep();
         return;
       }
@@ -2726,7 +2888,7 @@
         showPinModalError(`PIN harus terdiri dari ${PIN_LENGTH} digit.`);
         return;
       }
-      if (pinFlow === 'setup' && primary !== draftPin) {
+      if (isNewPinFlow && primary !== draftPin) {
         showPinModalError('PIN konfirmasi tidak cocok', true);
         pinPrimaryInput.value = '';
         updatePinSetupDisplay();
@@ -2734,13 +2896,38 @@
         return;
       }
       const previous = { ...state.settings };
-      if (pinFlow === 'setup') {
-        state.settings.pinHash = await createPinHash(primary);
-        state.settings.pinEnabled = true;
-        state.settings.pinLength = PIN_LENGTH;
-        state.settings.autoLockEnabled = true;
-        state.settings.biometricEnabled = false;
-        state.settings.biometricCredentialId = '';
+      let newRecoveryCode = '';
+      if (pinFlow === 'verify-recovery') {
+        if (!(await verifyPinHash(primary, state.settings.pinHash))) {
+          showPinModalError('PIN salah. Recovery Code tidak diubah.');
+          return;
+        }
+        try {
+          const recovery = await createRecoveryCodeRecord();
+          state.settings.recoveryCodeHash = recovery.hash;
+          state.settings.recoveryCodeSalt = recovery.salt;
+          newRecoveryCode = recovery.code;
+        } catch (err) {
+          showPinModalError('Recovery Code aman tidak dapat dibuat di perangkat ini.');
+          return;
+        }
+      } else if (isNewPinFlow) {
+        try {
+          const pinHash = await createPinHash(primary);
+          const recovery = await createRecoveryCodeRecord();
+          state.settings.pinHash = pinHash;
+          state.settings.pinEnabled = true;
+          state.settings.pinLength = PIN_LENGTH;
+          if (pinFlow === 'setup') state.settings.autoLockEnabled = true;
+          state.settings.biometricEnabled = false;
+          state.settings.biometricCredentialId = '';
+          state.settings.recoveryCodeHash = recovery.hash;
+          state.settings.recoveryCodeSalt = recovery.salt;
+          newRecoveryCode = recovery.code;
+        } catch (err) {
+          showPinModalError('PIN atau Recovery Code aman tidak dapat dibuat. Coba lagi.');
+          return;
+        }
       } else {
         if (!(await verifyPinHash(primary, state.settings.pinHash))) {
           showPinModalError('PIN salah. Kunci tetap aktif.');
@@ -2749,10 +2936,13 @@
         state.settings.pinEnabled = false;
         state.settings.pinHash = '';
         state.settings.pinLength = 0;
+        state.settings.recoveryCodeHash = '';
+        state.settings.recoveryCodeSalt = '';
         state.settings.autoLockEnabled = false;
         state.settings.biometricEnabled = false;
         state.settings.biometricCredentialId = '';
       }
+      const completedFlow = pinFlow;
       if (!(await saveState())) {
         state.settings = previous;
         document.getElementById('settingsPinToggle').checked = previous.pinEnabled;
@@ -2760,9 +2950,11 @@
         return;
       }
       closeModal('pinSetupModal');
+      if (completedFlow === 'recovery-reset') document.getElementById('pinLockOverlay').hidden = true;
       renderAll();
       await showPinLockIfEnabled(false);
-      showToast(pinFlow === 'setup' ? 'Kunci PIN diaktifkan' : 'Kunci PIN dinonaktifkan');
+      if (newRecoveryCode) showRecoveryCodeModal(newRecoveryCode);
+      showToast(completedFlow === 'setup' ? 'Kunci PIN diaktifkan' : (completedFlow === 'recovery-reset' ? 'PIN baru tersimpan' : (completedFlow === 'verify-recovery' ? 'Recovery Code diperbarui' : 'Kunci PIN dinonaktifkan')));
     };
 
     document.getElementById('openProfileModalBtn').onclick = () => {
@@ -2826,29 +3018,81 @@
         showToast('Biometrik dinonaktifkan');
       }
     };
-    document.getElementById('forgotPinBtn').onclick = () => openModal('forgotPinModal');
-    document.getElementById('resetPinOnlyBtn').onclick = async () => {
-      const previous = { ...state.settings };
-      state.settings.pinEnabled = false;
-      state.settings.pinHash = '';
-      state.settings.pinLength = 0;
-      state.settings.autoLockEnabled = false;
-      state.settings.biometricEnabled = false;
-      state.settings.biometricCredentialId = '';
-      if (!(await saveState())) {
-        state.settings = previous;
+    document.getElementById('forgotPinBtn').onclick = () => {
+      document.getElementById('forgotPinChoices').hidden = false;
+      document.getElementById('forgotRecoveryPanel').hidden = true;
+      document.getElementById('forgotRecoveryCodeInput').value = '';
+      document.getElementById('forgotRecoveryError').textContent = '';
+      openModal('forgotPinModal');
+    };
+    document.getElementById('useRecoveryCodeBtn').onclick = () => {
+      document.getElementById('forgotPinChoices').hidden = true;
+      document.getElementById('forgotRecoveryPanel').hidden = false;
+      document.getElementById('forgotRecoveryError').textContent = '';
+      document.getElementById('forgotRecoveryCodeInput').focus();
+    };
+    document.getElementById('backToForgotChoicesBtn').onclick = () => {
+      document.getElementById('forgotRecoveryPanel').hidden = true;
+      document.getElementById('forgotPinChoices').hidden = false;
+      document.getElementById('forgotRecoveryCodeInput').value = '';
+      document.getElementById('forgotRecoveryError').textContent = '';
+    };
+    document.getElementById('forgotRecoveryCodeInput').addEventListener('input', event => {
+      event.target.value = event.target.value.toUpperCase();
+      document.getElementById('forgotRecoveryError').textContent = '';
+    });
+    document.getElementById('forgotRecoveryForm').onsubmit = async event => {
+      event.preventDefault();
+      const recoveryCode = normalizeRecoveryCode(document.getElementById('forgotRecoveryCodeInput').value);
+      const error = document.getElementById('forgotRecoveryError');
+      if (!state.settings.recoveryCodeHash || !state.settings.recoveryCodeSalt) {
+        error.textContent = 'Recovery Code belum tersedia. Untuk membuka aplikasi, pilih Hapus Data & Reset Aplikasi.';
+        return;
+      }
+      if (recoveryCode.length !== 12) {
+        error.textContent = 'Recovery Code harus berisi 12 karakter.';
+        return;
+      }
+      try {
+        const actual = await hashSecret(recoveryCode, state.settings.recoveryCodeSalt);
+        if (!constantTimeTextEqual(actual, state.settings.recoveryCodeHash)) {
+          error.textContent = 'Recovery Code salah. Data kamu tetap aman.';
+          return;
+        }
+      } catch (err) {
+        error.textContent = 'Recovery Code tidak dapat diverifikasi di perangkat ini.';
         return;
       }
       closeModal('forgotPinModal');
-      document.getElementById('pinLockOverlay').hidden = true;
-      renderAll();
-      await showPinLockIfEnabled(false);
-      showToast('PIN direset. Dashboard sudah terbuka.');
+      setPinModalMode('recovery-reset');
+    };
+    document.getElementById('regenerateRecoveryCodeBtn').onclick = () => {
+      if (!isPinLockEnabled()) return showToast('Aktifkan Kunci PIN terlebih dahulu');
+      setPinModalMode('verify-recovery');
+    };
+    document.getElementById('recoveryCodeSavedCheckbox').onchange = event => {
+      document.getElementById('recoveryCodeDoneBtn').disabled = !event.target.checked;
+    };
+    document.getElementById('copyRecoveryCodeBtn').onclick = async () => {
+      try {
+        if (!pendingRecoveryCode || !navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(pendingRecoveryCode);
+        showToast('Recovery Code disalin');
+      } catch (err) {
+        showToast('Clipboard tidak tersedia. Salin kode secara manual.', 'warning');
+      }
+    };
+    document.getElementById('recoveryCodeDoneBtn').onclick = () => {
+      if (!document.getElementById('recoveryCodeSavedCheckbox').checked) return;
+      recoveryCodeCloseAllowed = true;
+      closeModal('recoveryCodeModal');
     };
     document.getElementById('resetDataFromPinBtn').onclick = () => {
       closeModal('forgotPinModal');
       const deleteModal = document.getElementById('deleteAllDataModal');
       deleteModal.classList.add('pin-forgot-confirm');
+      deleteModal.querySelector('.modal-title').textContent = 'Hapus Data & Reset Aplikasi?';
+      document.getElementById('confirmDeleteAllDataBtn').innerHTML = '<i data-lucide="trash-2"></i><span>Hapus Data &amp; Reset</span>';
       openModal('deleteAllDataModal');
     };
     document.getElementById('categoryTypeSelect').onchange = renderCategoryManager;
