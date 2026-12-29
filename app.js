@@ -3137,6 +3137,7 @@
     });
     window.addEventListener('keydown', async (e) => {
       if (document.getElementById('pinLockOverlay').hidden) return;
+      if (document.getElementById('pinSetupModal').classList.contains('open')) return;
       const recoveryModalOpen = document.getElementById('forgotPinModal').classList.contains('open')
         || (document.getElementById('deleteAllDataModal').classList.contains('open')
           && document.getElementById('deleteAllDataModal').classList.contains('pin-forgot-confirm'));
