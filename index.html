@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=18">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -78,26 +78,25 @@
 
       <!-- 1. BERANDA -->
       <section class="screen active" id="screen-home" aria-label="Beranda">
-        <div class="hero-card">
-          <div class="hero-top">
-            <div class="profile-row">
-              <div class="avatar" id="userAvatarInitials"><img src="icons/icon-192.png" alt="Logo Catat Cuan" /></div>
-              <div>
-                <div class="greeting-small">Selamat datang kembali</div>
-                <div class="greeting-name">Halo, <span id="userGreeting">Teman Cuan</span></div>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;">
-              <button class="hero-icon-btn mobile-only" id="mobileThemeBtn" aria-label="Ganti tema gelap atau terang">
-                <i data-lucide="moon" id="mobileThemeIcon" style="width:20px;height:20px;"></i>
-              </button>
-              <button class="hero-icon-btn" id="notifBtn" aria-label="Notifikasi">
-                <i data-lucide="bell" style="width:20px;height:20px;"></i>
-                <span class="notif-dot" aria-hidden="true"></span>
-              </button>
+        <header class="home-compact-header">
+          <div class="profile-row">
+            <div class="avatar" id="userAvatarInitials"><img src="icons/icon-192.png" alt="Logo Catat Cuan" /></div>
+            <div class="home-greeting-copy">
+              <div class="greeting-small">Selamat datang kembali</div>
+              <div class="greeting-name">Halo, <span id="userGreeting">Teman Cuan</span></div>
             </div>
           </div>
-
+          <div class="home-header-actions">
+            <button class="hero-icon-btn mobile-only" id="mobileThemeBtn" aria-label="Ganti tema gelap atau terang">
+              <i data-lucide="moon" id="mobileThemeIcon" style="width:20px;height:20px;"></i>
+            </button>
+            <button class="hero-icon-btn" id="notifBtn" aria-label="Notifikasi">
+              <i data-lucide="bell" style="width:20px;height:20px;"></i>
+              <span class="notif-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+        </header>
+        <div class="hero-card">
           <div class="balance-label-row">
             <span>Total Saldo</span>
             <button class="eye-btn" id="toggleBalanceBtn" aria-label="Sembunyikan atau tampilkan saldo">
@@ -114,13 +113,13 @@
           </div>
 
           <div class="hero-actions">
+            <button class="hero-action-btn" id="homeExpenseBtn">
+              <i data-lucide="arrow-up-right" style="width:18px;height:18px;"></i>
+              <span>Pengeluaran</span>
+            </button>
             <button class="hero-action-btn" id="homeIncomeBtn">
               <i data-lucide="arrow-down-left" style="width:18px;height:18px;"></i>
               <span>Pemasukan</span>
-            </button>
-            <button class="hero-action-btn" id="homeTransferBtn">
-              <i data-lucide="arrow-left-right" style="width:18px;height:18px;"></i>
-              <span>Transfer</span>
             </button>
           </div>
         </div>
@@ -129,11 +128,11 @@
           <h2 class="section-title">Aksi Cepat</h2>
         </div>
         <div class="quick-grid">
-          <button class="quick-tile" id="qaExpense">
+          <button class="quick-tile" id="qaTransfer">
             <span class="qa-icon-box expense" aria-hidden="true">
-              <i data-lucide="arrow-up-right"></i>
+              <i data-lucide="arrow-left-right"></i>
             </span>
-            <span>Catat Keluar</span>
+            <span>Transfer</span>
           </button>
           <button class="quick-tile" id="qaBill">
             <span class="qa-icon-box bill" aria-hidden="true">
@@ -155,15 +154,21 @@
           </button>
         </div>
 
+        <div class="section-header home-wallets-heading">
+          <h2 class="section-title">Dompet Saya</h2>
+          <button type="button" class="home-section-link" data-nav="wallets" aria-label="Lihat semua dompet">
+            <span>Lihat semua</span><i data-lucide="arrow-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="home-wallet-strip" id="homeWalletsPreview" aria-label="Ringkasan dompet"></div>
+
         <div class="section-header">
           <h2 class="section-title">Transaksi Terbaru</h2>
           <button class="icon-btn" id="homeFilterShortcut" aria-label="Buka semua transaksi di Riwayat">
             <i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i>
           </button>
         </div>
-        <div class="card" style="padding: 8px 10px;">
-          <div class="tx-list" id="homeRecentList"></div>
-        </div>
+        <div class="home-recent-groups" id="homeRecentList"></div>
       </section>
 
       <!-- 2. DOMPET -->
@@ -464,6 +469,7 @@
 
     <!-- ==================== MOBILE BOTTOM NAV ==================== -->
     <nav class="bottom-nav" aria-label="Navigasi utama">
+      <span class="bottom-nav-indicator" aria-hidden="true"></span>
       <button class="bottom-nav-btn active" data-tab="home" data-nav="home" aria-label="Beranda" title="Beranda">
         <i data-lucide="home"></i>
       </button>
@@ -483,7 +489,7 @@
   </div>
 
   <!-- ==================== SETUP AWAL ==================== -->
-  <div class="setup-overlay" id="setupOverlay" role="dialog" aria-modal="true" aria-labelledby="setupTitle" hidden>
+  <div class="setup-overlay" id="setupOverlay" aria-labelledby="setupTitle" hidden>
     <section class="setup-card">
       <div class="setup-heading">
         <div class="setup-mark"><i data-lucide="wallet-cards"></i></div>
@@ -549,7 +555,7 @@
 
         <div class="form-group">
           <label class="form-label" for="txAmount">Nominal (Rp)</label>
-          <input type="number" id="txAmount" class="input tabular" placeholder="Contoh: 50000" min="1" />
+          <input type="text" inputmode="numeric" autocomplete="off" data-currency-input id="txAmount" class="input tabular" placeholder="Contoh: 50.000" />
           <div class="form-error" id="txAmountErr">Masukkan nominal lebih dari Rp 0.</div>
         </div>
 
@@ -610,7 +616,7 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="trAmount">Nominal Transfer (Rp)</label>
-          <input type="number" id="trAmount" class="input tabular" placeholder="Contoh: 250000" min="1" />
+          <input type="text" inputmode="numeric" autocomplete="off" data-currency-input id="trAmount" class="input tabular" placeholder="Contoh: 250.000" />
           <div class="form-error" id="trAmountErr">Masukkan nominal yang valid dan tidak melebihi saldo asal.</div>
         </div>
         <div class="form-group">
@@ -654,7 +660,7 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="wInitial">Saldo Awal (Rp)</label>
-          <input type="number" id="wInitial" class="input tabular" placeholder="0" min="0" />
+          <input type="text" inputmode="numeric" autocomplete="off" data-currency-input id="wInitial" class="input tabular" placeholder="0" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-danger" id="wDeleteBtn" style="display:none;">
@@ -712,7 +718,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=18" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">

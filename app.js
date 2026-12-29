@@ -322,8 +322,9 @@
 
     function setSetupVisibility(visible) {
       const overlay = document.getElementById('setupOverlay');
+      overlay.hidden = !visible;
+      document.body.classList.toggle('setup-active', visible);
       if (visible) {
-        overlay.hidden = false;
         overlay.removeAttribute('aria-hidden');
         overlay.style.display = 'flex';
         const nameInput = document.getElementById('setupUserName');
@@ -336,7 +337,6 @@
         if (!walletRows.children.length) createSetupWalletRow('Tunai', 'Tunai', 0);
         if (window.lucide) lucide.createIcons({ root: overlay });
       } else {
-        overlay.hidden = true;
         overlay.style.display = 'none';
         overlay.setAttribute('aria-hidden', 'true');
       }
@@ -362,7 +362,7 @@
         </div>
         <label class="setup-field">
           <span>Saldo awal</span>
-          <input class="input" type="text" inputmode="numeric" data-setup-wallet-balance value="Rp ${Number(amount || 0).toLocaleString('id-ID')}">
+          <input class="input" type="text" inputmode="numeric" autocomplete="off" data-currency-input data-setup-wallet-balance value="${formatCurrencyInput(amount)}">
         </label>
         ${removable ? '<button type="button" class="setup-remove-wallet" data-remove-setup-wallet aria-label="Hapus dompet"><i data-lucide="trash-2"></i><span>Hapus dompet</span></button>' : ''}
       `;
@@ -389,6 +389,18 @@
       return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
     }
 
+    function formatCurrencyInput(value) {
+      const digits = String(value ?? '').replace(/\D/g, '');
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function parseCurrencyInput(value) {
+      const digits = String(value ?? '').replace(/\D/g, '');
+      if (!digits) return 0;
+      const parsed = Number(digits);
+      return Number.isFinite(parsed) ? Math.round(parsed) : 0;
+    }
+
     function getTodayStr() {
       const now = new Date();
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -403,6 +415,15 @@
       const abs = Math.abs(Math.round(Number(num) || 0));
       const str = 'Rp ' + abs.toLocaleString('id-ID');
       return num < 0 ? '-' + str : str;
+    }
+
+    function formatCompactRp(num) {
+      const value = Math.abs(Number(num) || 0);
+      const sign = Number(num) < 0 ? '-' : '';
+      if (value >= 1000000000) return `${sign}Rp ${(value / 1000000000).toFixed(value >= 10000000000 ? 0 : 1)}M`;
+      if (value >= 1000000) return `${sign}Rp ${(value / 1000000).toFixed(value >= 10000000 ? 0 : 1)}jt`;
+      if (value >= 1000) return `${sign}Rp ${Math.round(value / 1000)}rb`;
+      return formatRp(num);
     }
 
     function displayRp(num) {
@@ -478,9 +499,10 @@
       };
       const appearance = toastKinds[type] || toastKinds.success;
       el.className = 'toast';
-      el.innerHTML = `<i data-lucide="${appearance.icon}" style="width:18px;height:18px;color:${appearance.color};flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
+      el.innerHTML = `<i data-lucide="${appearance.icon}" style="width:16px;height:16px;color:${appearance.color};flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
       wrap.appendChild(el);
       if (window.lucide) lucide.createIcons({ root: el });
+      setTimeout(() => el.classList.add('is-leaving'), 2420);
       setTimeout(() => el.remove(), 2600);
     }
 
@@ -530,6 +552,24 @@
       syncThemeColor();
     }
 
+    const BOTTOM_NAV_TABS = ['home', 'wallets', 'stats', 'history', 'settings'];
+    let bottomNavIndicatorInitialized = false;
+
+    function updateBottomNavIndicator(tab, initial = false) {
+      const indicator = document.querySelector('.bottom-nav-indicator');
+      if (!indicator) return;
+      const index = BOTTOM_NAV_TABS.indexOf(tab);
+      if (index < 0) return;
+      const skipMotion = initial || !bottomNavIndicatorInitialized;
+      if (skipMotion) indicator.style.transition = 'none';
+      indicator.style.transform = `translateX(calc(${index * 100}% + ${index * 4}px))`;
+      if (skipMotion) {
+        indicator.getBoundingClientRect();
+        indicator.style.removeProperty('transition');
+        bottomNavIndicatorInitialized = true;
+      }
+    }
+
     async function switchTab(tab) {
       state.activeTab = tab;
       await saveState();
@@ -541,6 +581,7 @@
       document.querySelectorAll('[data-nav]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.nav === tab);
       });
+      updateBottomNavIndicator(tab);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       renderAll();
       pendingTabEntrance = null;
@@ -599,12 +640,77 @@
       const toggleBalanceButton = document.getElementById('toggleBalanceBtn');
       if (toggleBalanceButton) toggleBalanceButton.setAttribute('aria-label', state.hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo');
 
+      const walletsPreview = document.getElementById('homeWalletsPreview');
+      if (walletsPreview) {
+        const walletIcons = { Bank: 'landmark', 'E-Wallet': 'smartphone', Tunai: 'banknote' };
+        walletsPreview.innerHTML = state.wallets.length
+          ? state.wallets.map(wallet => {
+              const balance = getWalletBalance(wallet.id);
+              const walletType = walletIcons[wallet.type] || 'wallet';
+              const amount = state.hideBalance ? 'Rp •••••' : formatCompactRp(balance);
+              return `<button type="button" class="home-wallet-mini-card" data-nav="wallets" aria-label="Buka dompet ${escapeHtml(wallet.name)}">
+                <span class="home-wallet-mini-icon"><i data-lucide="${walletType}" aria-hidden="true"></i></span>
+                <span class="home-wallet-mini-name">${escapeHtml(wallet.name)}</span>
+                <span class="home-wallet-mini-balance tabular">${escapeHtml(amount)}</span>
+              </button>`;
+            }).join('')
+          : '<div class="home-wallet-empty">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</div>';
+      }
+
       const recent = sortTxDesc(state.transactions).slice(0, 6);
-      const list = document.getElementById('homeRecentList');
-      list.innerHTML = recent.length
-        ? recent.map(buildTxRowHTML).join('')
-        : `<div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><p class="page-sub" style="margin-bottom:12px;">Belum ada transaksi. Catat yang pertama untuk mulai melihat arus kasmu.</p><button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>Catat Transaksi Pertama</span></button></div>`;
-      if (pendingTabEntrance === 'home') staggerEntrance(list.querySelectorAll('.tx-row'));
+      const listEl = document.getElementById('homeRecentList');
+      if (listEl) {
+        const groups = new Map();
+        recent.forEach(tx => {
+          const key = tx.date || '';
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(tx);
+        });
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const today = getTodayStr();
+        const yesterday = getYesterdayStr();
+        const currentYear = new Date().getFullYear();
+        const formatGroupDate = dateStr => {
+          const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+          if (!parts) return 'Tanggal';
+          const [, year, month, day] = parts;
+          const shortDate = `${day} ${monthNames[Number(month) - 1] || ''}`.trim();
+          if (dateStr === today) return `Hari Ini — ${shortDate}`;
+          if (dateStr === yesterday) return `Kemarin — ${shortDate}`;
+          return Number(year) === currentYear ? shortDate : `${shortDate} ${year}`;
+        };
+        const walletLabel = tx => tx.type === 'transfer'
+          ? `${getWalletName(tx.walletId)} → ${getWalletName(tx.toWalletId)}`
+          : getWalletName(tx.walletId);
+        const amountLabel = tx => {
+          if (state.hideBalance) return displayRp(tx.amount);
+          if (tx.type === 'income') return `+ ${formatRp(tx.amount)}`;
+          if (tx.type === 'expense') return `- ${formatRp(tx.amount)}`;
+          return `↔ ${formatRp(tx.amount)}`;
+        };
+        listEl.innerHTML = recent.length
+          ? [...groups.entries()].map(([date, items], groupIndex) => `
+              <section class="tx-date-group">
+                <h3 class="tx-date-group-header${groupIndex === 0 ? ' is-first' : ''}">${escapeHtml(formatGroupDate(date))}</h3>
+                <div class="tx-group-card">${items.map(tx => `
+                  <button class="tx-row home-recent-row" data-edit-tx="${escapeHtml(tx.id)}" aria-label="Edit ${escapeHtml(tx.title)}">
+                    <div class="tx-badge ${escapeHtml(tx.type)}"><i data-lucide="${getTxIconName(tx)}" style="width:20px;height:20px;"></i></div>
+                    <div class="tx-main">
+                      <div class="tx-title">${escapeHtml(tx.title)}</div>
+                      <div class="tx-meta">${escapeHtml(tx.category)} • ${escapeHtml(tx.time || '00:00')}</div>
+                    </div>
+                    <div class="tx-right">
+                      <div class="tx-amount tabular ${escapeHtml(tx.type)}">${escapeHtml(amountLabel(tx))}</div>
+                      <span class="tx-wallet-pill">${escapeHtml(walletLabel(tx))}</span>
+                    </div>
+                  </button>
+                `).join('')}</div>
+              </section>
+            `).join('')
+          : `<div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><p class="page-sub" style="margin-bottom:12px;">Belum ada transaksi. Catat yang pertama untuk mulai melihat arus kasmu.</p><button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>Catat Transaksi Pertama</span></button></div>`;
+        if (pendingTabEntrance === 'home') staggerEntrance(listEl.querySelectorAll('.tx-row'));
+        if (window.lucide) lucide.createIcons({ root: listEl });
+      }
     }
 
     function renderWallets() {
@@ -1578,7 +1684,7 @@
         document.getElementById('txModalTitle').textContent = 'Edit Transaksi';
         document.getElementById('txId').value = editTx.id;
         setTxType(editTx.type === 'income' ? 'income' : 'expense', editTx.category);
-        document.getElementById('txAmount').value = editTx.amount;
+        document.getElementById('txAmount').value = formatCurrencyInput(editTx.amount);
         document.getElementById('txTitle').value = editTx.title;
         document.getElementById('txWallet').value = editTx.walletId;
         document.getElementById('txDate').value = editTx.date;
@@ -1606,7 +1712,7 @@
       fillWalletSelect(document.getElementById('trTo'), editTransfer?.toWalletId || other?.id);
       document.getElementById('trId').value = editTransfer?.id || '';
       document.getElementById('transferModalTitle').textContent = editTransfer ? 'Edit Transfer' : 'Transfer Antar Dompet';
-      document.getElementById('trAmount').value = editTransfer?.amount || '';
+      document.getElementById('trAmount').value = editTransfer ? formatCurrencyInput(editTransfer.amount) : '';
       document.getElementById('trNote').value = editTransfer?.note || '';
       document.getElementById('trDeleteBtn').style.display = editTransfer ? 'inline-flex' : 'none';
       document.getElementById('trSubmitLabel').textContent = editTransfer ? 'Simpan Perubahan' : 'Kirim Transfer';
@@ -1622,7 +1728,7 @@
         document.getElementById('wName').value = editW.name;
         document.getElementById('wType').value = editW.type;
         document.getElementById('wAccount').value = editW.account || '';
-        document.getElementById('wInitial').value = editW.initialBalance;
+        document.getElementById('wInitial').value = formatCurrencyInput(editW.initialBalance);
         document.getElementById('wDeleteBtn').style.display = state.wallets.length > 1 ? 'inline-flex' : 'none';
       } else {
         document.getElementById('walletModalTitle').textContent = 'Tambah Dompet';
@@ -1733,10 +1839,23 @@
       if (e.target.closest('[data-empty-add]')) return openTxModal('expense');
     });
 
-    document.getElementById('setupWalletRows').addEventListener('input', (e) => {
-      if (!e.target.matches('[data-setup-wallet-balance]')) return;
-      const digits = e.target.value.replace(/\D/g, '');
-      e.target.value = `Rp ${Number(digits || 0).toLocaleString('id-ID')}`;
+    document.addEventListener('input', (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement) || !input.matches('[data-currency-input]')) return;
+      const originalValue = input.value;
+      const originalCaret = input.selectionStart ?? originalValue.length;
+      const digitsBeforeCaret = originalValue.slice(0, originalCaret).replace(/\D/g, '').length;
+      const formatted = formatCurrencyInput(originalValue);
+      input.value = formatted;
+      if (document.activeElement === input) {
+        let caret = 0;
+        let seenDigits = 0;
+        while (caret < formatted.length && seenDigits < digitsBeforeCaret) {
+          if (/\d/.test(formatted[caret])) seenDigits++;
+          caret++;
+        }
+        input.setSelectionRange(caret, caret);
+      }
     });
 
     document.getElementById('setupDarkModeToggle').onchange = (e) => {
@@ -1759,7 +1878,7 @@
       nextState.wallets = rows.map((row, index) => {
         const name = row.querySelector('[data-setup-wallet-name]').value.trim();
         const type = row.querySelector('[data-setup-wallet-type]').value;
-        const amount = Number(row.querySelector('[data-setup-wallet-balance]').value.replace(/\D/g, '')) || 0;
+        const amount = parseCurrencyInput(row.querySelector('[data-setup-wallet-balance]').value);
         return { id: `w-${Date.now()}-${index}`, name, type, account: type === 'Tunai' ? 'Dompet fisik' : 'Akun aktif', initialBalance: amount };
       });
       await finishSetup(nextState);
@@ -1812,9 +1931,11 @@
     };
 
     document.getElementById('homeIncomeBtn').onclick = () => openTxModal('income');
-    document.getElementById('homeTransferBtn').onclick = () => openTransferModal();
+    const homeExpenseButton = document.getElementById('homeExpenseBtn');
+    if (homeExpenseButton) homeExpenseButton.onclick = () => openTxModal('expense', null, 'Makan & Minum');
     document.getElementById('homeFilterShortcut').onclick = () => switchTab('history');
-    document.getElementById('qaExpense').onclick = () => openTxModal('expense', null, 'Makan & Minum');
+    const quickTransferButton = document.getElementById('qaTransfer');
+    if (quickTransferButton) quickTransferButton.onclick = () => openTransferModal();
     document.getElementById('qaBill').onclick = () => openTxModal('expense', null, 'Tagihan Listrik & WiFi');
     document.getElementById('qaSaving').onclick = () => openTxModal('expense', null, 'Tabungan');
     document.getElementById('qaTopup').onclick = () => openTxModal('expense', null, 'Top Up e-Wallet');
@@ -2118,7 +2239,7 @@
     // Forms: Transaction
     document.getElementById('txForm').onsubmit = async (e) => {
       e.preventDefault();
-      const amount = Number(document.getElementById('txAmount').value);
+      const amount = parseCurrencyInput(document.getElementById('txAmount').value);
       const title = document.getElementById('txTitle').value.trim();
       let valid = true;
       document.getElementById('txAmountErr').classList.toggle('show', !(amount > 0));
@@ -2170,7 +2291,7 @@
       e.preventDefault();
       const fromId = document.getElementById('trFrom').value;
       const toId = document.getElementById('trTo').value;
-      const amount = Number(document.getElementById('trAmount').value);
+      const amount = parseCurrencyInput(document.getElementById('trAmount').value);
       const transferId = document.getElementById('trId').value;
       const existingTransfer = transferId ? state.transactions.find(tx => tx.id === transferId && tx.type === 'transfer') : null;
       const oldTransferAmount = Number(existingTransfer?.amount) || 0;
@@ -2233,7 +2354,7 @@
         name,
         type: document.getElementById('wType').value,
         account: document.getElementById('wAccount').value.trim() || 'Akun aktif',
-        initialBalance: Number(document.getElementById('wInitial').value) || 0
+        initialBalance: parseCurrencyInput(document.getElementById('wInitial').value)
       };
 
       if (id) {
@@ -2429,10 +2550,16 @@
     ========================================================================= */
     document.addEventListener('DOMContentLoaded', async () => {
       syncInstallButtonVisibility();
+      window.addEventListener('resize', () => {
+        if (!bottomNavIndicatorInitialized) return;
+        const activeTab = document.querySelector('.bottom-nav-btn.active')?.dataset.tab || state.activeTab || 'home';
+        updateBottomNavIndicator(activeTab);
+      });
       try {
         biometricPlatformAvailable = await isBiometricSupported();
         await initializeState();
         await switchTab(state.activeTab || 'home');
+        updateBottomNavIndicator(state.activeTab || 'home');
         syncThemeColor();
         setSetupVisibility(!state.setupCompleted);
         await openPinLockOverlay();
@@ -2440,6 +2567,7 @@
         console.error('Gagal memulai penyimpanan IndexedDB:', err);
         state = applyUIPreferences(normalizeStateSettings(createBlankState()));
         renderAll();
+        updateBottomNavIndicator(state.activeTab || 'home');
         setSetupVisibility(true);
       }
       document.documentElement.classList.remove('pin-boot-locked');
