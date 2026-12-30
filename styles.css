@@ -1335,11 +1335,11 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       width: 100%;
       min-width: 0;
-      min-height: 42px;
-      padding: 8px 12px;
+      min-height: 38px;
+      padding: 8px 14px;
       border: 0;
       border-radius: 999px;
       font-size: 13px;
@@ -1347,11 +1347,11 @@
       line-height: 1.2;
       transition: background-color 150ms ease, transform 100ms ease;
     }
-    .wallet-hero-button svg { width: 17px; height: 17px; flex: 0 0 auto; }
+    .wallet-hero-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
     .wallet-hero-button-primary { color: var(--hero-start); background: var(--accent-contrast); }
     .wallet-hero-button-primary:hover { background: color-mix(in srgb, var(--accent-contrast) 90%, var(--hero-start)); }
-    .wallet-hero-button-secondary { color: var(--accent-contrast); background: color-mix(in srgb, var(--hero-start) 84%, #000000); }
-    .wallet-hero-button-secondary:hover { background: color-mix(in srgb, var(--hero-start) 76%, #000000); }
+    .wallet-hero-button-secondary { color: var(--accent-contrast); background: transparent; border: 1px solid rgba(255, 255, 255, 0.55); }
+    .wallet-hero-button-secondary:hover { background: transparent; border-color: rgba(255, 255, 255, 0.8); }
     .wallet-hero-button:active { transform: scale(0.98); }
 
     #screen-wallets .wallet-hero-card {
