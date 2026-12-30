@@ -1326,78 +1326,85 @@
        DOMPET
     ========================================================================= */
     .wallet-hero-actions {
-      display: flex;
-      align-items: center;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
-      flex: 0 0 auto;
-      margin-left: auto;
+      width: 100%;
     }
-    .wallet-hero-tile {
-      display: flex;
-      flex: 0 0 68px;
-      flex-direction: column;
+    .wallet-hero-button {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      width: 68px;
-      height: 68px;
-      min-width: 68px;
-      aspect-ratio: 1;
-      padding: 8px 6px;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      min-height: 42px;
+      padding: 8px 12px;
       border: 0;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1.15;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
       transition: background-color 150ms ease, transform 100ms ease;
     }
-    .wallet-hero-tile svg { width: 20px; height: 20px; flex: 0 0 auto; }
-    .wallet-hero-tile-primary { color: var(--hero-start); background: var(--accent-contrast); }
-    .wallet-hero-tile-primary:hover { background: color-mix(in srgb, var(--accent-contrast) 90%, var(--hero-start)); }
-    .wallet-hero-tile-secondary { color: var(--accent-contrast); background: color-mix(in srgb, var(--hero-start) 84%, #000000); }
-    .wallet-hero-tile-secondary:hover { background: color-mix(in srgb, var(--hero-start) 76%, #000000); }
-    .wallet-hero-tile:active { transform: scale(0.96); }
+    .wallet-hero-button svg { width: 17px; height: 17px; flex: 0 0 auto; }
+    .wallet-hero-button-primary { color: var(--hero-start); background: var(--accent-contrast); }
+    .wallet-hero-button-primary:hover { background: color-mix(in srgb, var(--accent-contrast) 90%, var(--hero-start)); }
+    .wallet-hero-button-secondary { color: var(--accent-contrast); background: color-mix(in srgb, var(--hero-start) 84%, #000000); }
+    .wallet-hero-button-secondary:hover { background: color-mix(in srgb, var(--hero-start) 76%, #000000); }
+    .wallet-hero-button:active { transform: scale(0.98); }
 
     #screen-wallets .wallet-hero-card {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       min-width: 0;
-      padding: 22px 18px;
+      padding: 18px 16px;
       min-height: 132px;
       border-radius: 18px;
       background: var(--hero-start);
       color: var(--accent-contrast);
       box-shadow: none;
     }
-    .wallet-hero-summary {
+    .wallet-hero-top {
       display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       min-width: 0;
+      width: 100%;
+      font-size: 13px;
     }
-    .wallet-hero-summary .balance-label-row {
+    .wallet-hero-top .balance-label-row {
       margin-bottom: 0;
       color: var(--accent-contrast);
       font-size: 13px;
       line-height: 1.3;
       opacity: 0.88;
     }
-    .wallet-hero-summary .balance-amount {
-      max-width: 100%;
-      margin-bottom: 0;
-      color: var(--accent-contrast);
-      font-size: clamp(26px, 7.2vw, 32px);
-      line-height: 1.2;
-      letter-spacing: -0.01em;
-    }
-    .wallet-hero-summary .balance-meta {
+    .wallet-hero-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
       color: var(--accent-contrast);
       font-size: 13px;
       line-height: 1.3;
       opacity: 0.84;
+      white-space: nowrap;
+    }
+    .wallet-hero-count svg { width: 16px; height: 16px; flex: 0 0 auto; }
+    #screen-wallets .wallet-hero-card > .balance-amount {
+      width: 100%;
+      max-width: 100%;
+      margin-bottom: 0;
+      color: var(--accent-contrast);
+      font-size: clamp(26px, 7.2vw, 34px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
     }
 
     #screen-wallets .hero-card {
