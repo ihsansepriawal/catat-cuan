@@ -1628,6 +1628,8 @@
     }
     .search-input { padding-left: 42px; }
     #historySearch::placeholder { font-size: 13.5px; letter-spacing: 0; }
+    #txTitle { text-transform: capitalize; }
+    #txTitle::placeholder { text-transform: none; }
 
     .history-toolbar-row {
       display: flex;

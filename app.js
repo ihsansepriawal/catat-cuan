@@ -14,6 +14,10 @@
     const SEEN_APP_VERSION_KEY = 'cc_seen_app_version';
     const DISMISSED_UPDATE_NOTIFICATIONS_KEY = 'cc_dismissed_notifications';
 
+    function toTitleCase(str) {
+      return String(str || '').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+    }
+
     const CATEGORIES = {
       income: ['Gaji Bulanan', 'Freelance', 'Bonus', 'Investasi', 'Lainnya'],
       expense: ['Makan & Minum', 'Transportasi', 'Tagihan Listrik & WiFi', 'Belanja Bulanan', 'Langganan Digital', 'Tabungan', 'Top Up e-Wallet', 'Lainnya']
@@ -3250,10 +3254,14 @@
     });
 
     // Forms: Transaction
+    document.getElementById('txTitle').addEventListener('blur', (e) => {
+      e.target.value = toTitleCase(e.target.value);
+    });
+
     document.getElementById('txForm').onsubmit = async (e) => {
       e.preventDefault();
       const amount = parseCurrencyInput(document.getElementById('txAmount').value);
-      const title = document.getElementById('txTitle').value.trim();
+      const title = toTitleCase(document.getElementById('txTitle').value.trim());
       let valid = true;
       document.getElementById('txAmountErr').classList.toggle('show', !(amount > 0));
       if (!(amount > 0)) valid = false;
