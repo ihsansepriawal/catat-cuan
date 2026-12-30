@@ -13,6 +13,13 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v40-fix-tx-time',
+        title: 'Perbaikan Jam Transaksi',
+        message: 'Transaksi dan transfer hari ini kini menampilkan jam pencatatan (HH:mm) secara akurat, tidak lagi tertulis "Baru saja" terus-menerus.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v39-quick-action-tagihan',
         title: 'Aksi Cepat Tagihan Diperbarui',
         message: 'Tombol aksi cepat Tagihan kini langsung memilih kategori Tagihan secara otomatis saat membuka form pengeluaran.',
@@ -519,6 +526,19 @@
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
       return `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatClockTime(date = new Date()) {
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function getTransactionTime(tx) {
+      if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(tx?.time || ''))) return tx.time;
+      if (tx?.createdAt !== undefined && tx.createdAt !== null) {
+        const createdAt = new Date(tx.createdAt);
+        if (Number.isFinite(createdAt.getTime())) return formatClockTime(createdAt);
+      }
+      return '—';
     }
     function formatRp(num) {
       const abs = Math.abs(Math.round(Number(num) || 0));
@@ -1194,7 +1214,7 @@
           </div>
           <div class="tx-main">
             <div class="tx-title">${escapeHtml(tx.title)}</div>
-            <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(tx.time || '00:00')}</span></div>
+            <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(getTransactionTime(tx))}</span></div>
           </div>
           <div class="tx-right">
             <div class="tx-amount tabular ${escapeHtml(tx.type)}">${escapeHtml(amountText)}</div>
@@ -1308,7 +1328,7 @@
                     <div class="tx-badge ${escapeHtml(tx.type)}"><i data-lucide="${getTxIconName(tx)}" style="width:20px;height:20px;"></i></div>
                     <div class="tx-main">
                       <div class="tx-title">${escapeHtml(tx.title)}</div>
-                      <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(tx.time || '00:00')}</span></div>
+                      <div class="tx-meta"><span class="tx-cat-chip">${escapeHtml(tx.category)}</span><span class="tx-time">${escapeHtml(getTransactionTime(tx))}</span></div>
                     </div>
                     <div class="tx-right">
                       <div class="tx-amount tabular ${escapeHtml(tx.type)}">${escapeHtml(amountLabel(tx))}</div>
@@ -3374,7 +3394,9 @@
 
       const id = document.getElementById('txId').value;
       const now = new Date();
-      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const existingTx = id ? state.transactions.find(tx => tx.id === id) : null;
+      const existingTime = existingTx ? getTransactionTime(existingTx) : '—';
+      const time = existingTime === '—' ? formatClockTime(now) : existingTime;
       const payload = {
         id: id || 'tx-' + Date.now(),
         type: txModalType,
@@ -3431,6 +3453,8 @@
       if (badAmount) valid = false;
       if (!valid) return;
 
+      const now = new Date();
+      const existingTime = existingTransfer ? getTransactionTime(existingTransfer) : '—';
       const payload = {
         id: transferId || 'tx-' + Date.now(),
         type: 'transfer',
@@ -3440,7 +3464,7 @@
         walletId: fromId,
         toWalletId: toId,
         date: document.getElementById('trDate').value || getTodayStr(),
-        time: existingTransfer?.time || 'Baru saja',
+        time: existingTime === '—' ? formatClockTime(now) : existingTime,
         note: document.getElementById('trNote').value.trim()
       };
       if (existingTransfer) {
