@@ -444,7 +444,7 @@
         });
         const walletRows = document.getElementById('setupWalletRows');
         if (!walletRows.children.length) createSetupWalletRow('Tunai', 'Tunai', 0);
-        if (window.lucide) lucide.createIcons({ root: overlay });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: overlay });
       } else {
         overlay.style.display = 'none';
         overlay.setAttribute('aria-hidden', 'true');
@@ -476,7 +476,7 @@
         ${removable ? '<button type="button" class="setup-remove-wallet" data-remove-setup-wallet aria-label="Hapus dompet"><i data-lucide="trash-2"></i><span>Hapus dompet</span></button>' : ''}
       `;
       document.getElementById('setupWalletRows').appendChild(row);
-      if (window.lucide) lucide.createIcons({ root: row });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: row });
       return row;
     }
 
@@ -972,7 +972,7 @@
       const clearAllButton = document.getElementById('notifClearAllBtn');
       if (clearAllButton) clearAllButton.hidden = items.length === 0;
       updateNotifBadge();
-      if (window.lucide) lucide.createIcons({ root: list });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: list });
     }
 
     async function markNotificationRead(id) {
@@ -1011,9 +1011,16 @@
       el.className = 'toast';
       el.innerHTML = `<i data-lucide="${appearance.icon}" style="width:16px;height:16px;color:${appearance.color};flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
       wrap.appendChild(el);
-      if (window.lucide) lucide.createIcons({ root: el });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: el });
       setTimeout(() => el.classList.add('is-leaving'), 2420);
       setTimeout(() => el.remove(), 2600);
+    }
+
+    function refreshLucideIcons(root) {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        if (root) window.lucide.createIcons({ root });
+        else window.lucide.createIcons();
+      }
     }
 
     function showUndoToast(id) {
@@ -1049,7 +1056,7 @@
       });
       toast.append(icon, message, undoButton);
       wrap.appendChild(toast);
-      if (window.lucide) lucide.createIcons({ root: toast });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: toast });
       pending.timer = setTimeout(() => {
         toast.classList.add('is-leaving');
         setTimeout(() => toast.remove(), 180);
@@ -1153,11 +1160,13 @@
       updateBottomNavIndicator(tab);
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+      applyTheme();
       if (tab === 'settings') renderSettings();
       else if (tab === 'home') renderHome();
       else if (tab === 'wallets') renderWallets();
       else if (tab === 'stats') renderStats();
       else if (tab === 'history') renderHistory();
+      refreshLucideIcons();
       fitAllCurrencyTexts();
       pendingTabEntrance = null;
     }
@@ -1245,7 +1254,7 @@
               </button>`;
             }).join('')
           : '<div class="home-wallet-empty">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</div>';
-        if (window.lucide) lucide.createIcons({ root: walletsPreview });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: walletsPreview });
       }
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
@@ -1304,7 +1313,7 @@
             `).join('')
           : `<div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><p class="page-sub" style="margin-bottom:12px;">Belum ada transaksi. Catat yang pertama untuk mulai melihat arus kasmu.</p><button class="btn btn-primary" data-empty-add><i data-lucide="plus"></i><span>Catat Transaksi Pertama</span></button></div>`;
         if (pendingTabEntrance === 'home') staggerEntrance(listEl.querySelectorAll('.tx-row'));
-        if (window.lucide) lucide.createIcons({ root: listEl });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: listEl });
       }
       fitAllCurrencyTexts();
       updateNotifBadge();
@@ -1362,7 +1371,7 @@
         }).join('')
         : '<div class="empty-state wallet-empty-state"><div class="empty-icon"><i data-lucide="wallet"></i></div><p class="page-sub">Belum ada dompet. Tambahkan dompet untuk melihat saldonya di sini.</p></div>';
       if (pendingTabEntrance === 'wallets') staggerEntrance(walletsListEl.querySelectorAll('.wallet-row'));
-      if (window.lucide) lucide.createIcons({ root: walletsListEl });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: walletsListEl });
       fitAllCurrencyTexts();
     }
 
@@ -1509,7 +1518,7 @@
       if (pendingTabEntrance === 'stats') staggerEntrance(topEl.querySelectorAll('.cat-bar-item'));
 
       if (window.Chart && state.activeTab === 'stats') renderCharts(monthlyTotals, activeTxs, selectedMonth);
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
       fitAllCurrencyTexts();
     }
 
@@ -1561,7 +1570,7 @@
               state.selectedMonth = monthlyTotals[idx].key;
               await saveState();
               renderStats();
-              if (window.lucide) lucide.createIcons();
+              if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
             }
           },
           plugins: { legend: { display: false }, tooltip: { enabled: false } },
@@ -1754,7 +1763,7 @@
           }
         }
       });
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
     function positionStatsActiveTooltip(chart, monthlyTotals) {
@@ -1827,7 +1836,7 @@
             </div>
           </div>
         `;
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
         fitAllCurrencyTexts();
         return;
       }
@@ -1842,7 +1851,7 @@
         <div class="tx-list">${items.map(buildTxRowHTML).join('')}</div>
       `).join('');
       if (pendingTabEntrance === 'history') staggerEntrance(wrap.querySelectorAll('.tx-row'));
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
       fitAllCurrencyTexts();
     }
 
@@ -1888,7 +1897,7 @@
       renderWallets();
       renderStats();
       renderHistory();
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
     function renderCategoryManager() {
@@ -1900,7 +1909,7 @@
           <button type="button" class="category-remove-btn" data-remove-category data-category-type="${type}" data-category-index="${index}" aria-label="Hapus kategori ${escapeHtml(category)}" title="Hapus kategori"><i data-lucide="trash-2"></i></button>
         </div>
       `).join('');
-      if (window.lucide) lucide.createIcons({ root: list });
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: list });
     }
 
     /* =========================================================================
@@ -2008,7 +2017,7 @@
       if ((id === 'forgotPinModal' || id === 'deleteAllDataModal') && !document.getElementById('pinLockOverlay').hidden) {
         document.querySelector(`#${id} .modal-sheet button:not([hidden])`)?.focus();
       }
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
     function closeModal(id) {
       const modal = document.getElementById(id);
@@ -2048,7 +2057,7 @@
         if (wasForgotPinReset) {
           modal.querySelector('.modal-title').textContent = 'Hapus Semua Data?';
           document.getElementById('confirmDeleteAllDataBtn').innerHTML = '<i data-lucide="trash-2"></i><span>Hapus Semua</span>';
-          if (window.lucide) lucide.createIcons({ root: modal });
+          if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: modal });
         }
       }
       if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
@@ -2503,7 +2512,7 @@
       updatePinLockDisplay();
       biometricPlatformAvailable = await isBiometricSupported();
       document.getElementById('pinBiometricBtn').hidden = !(isEnabled && biometricPlatformAvailable && state.settings.biometricEnabled && isValidBiometricCredentialId(state.settings.biometricCredentialId));
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
     function fillWalletSelect(el, selectedId) {
@@ -2653,7 +2662,7 @@
         switchTab('history');
         document.getElementById('historyCategoryFilter').value = jumpCat.dataset.jumpCategory;
         renderHistory();
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
         return;
       }
 
@@ -2663,7 +2672,7 @@
         document.querySelectorAll('#historyTypeChips .chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
         renderHistory();
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
         return;
       }
 
@@ -2756,7 +2765,7 @@
       document.getElementById('historyWalletFilter').value = 'all';
       document.querySelectorAll('#historyTypeChips .chip').forEach(c => c.classList.toggle('active', c.dataset.type === 'all'));
       renderHistory();
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
     let themeTransitionCleanupTimer = 0;
@@ -2978,9 +2987,9 @@
     document.getElementById('openHistoryFilterBtn').onclick = () => openModal('historyFilterModal');
     document.getElementById('applyHistoryFilterBtn').onclick = () => closeModal('historyFilterModal');
 
-    document.getElementById('historySearch').oninput = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
-    document.getElementById('historyCategoryFilter').onchange = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
-    document.getElementById('historyWalletFilter').onchange = () => { renderHistory(); if (window.lucide) lucide.createIcons(); };
+    document.getElementById('historySearch').oninput = () => { renderHistory(); if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); };
+    document.getElementById('historyCategoryFilter').onchange = () => { renderHistory(); if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); };
+    document.getElementById('historyWalletFilter').onchange = () => { renderHistory(); if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); };
     document.getElementById('statsPeriodSelect').onchange = () => renderStats();
     document.querySelectorAll('[data-stats-period]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -3311,7 +3320,7 @@
       input.value = '';
       renderCategoryManager();
       renderAll();
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     };
     document.getElementById('categoryManageList').addEventListener('click', async (e) => {
       const removeButton = e.target.closest('[data-remove-category]');
