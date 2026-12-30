@@ -363,6 +363,36 @@
       animation: screenEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
+    .screen.active > .page-header,
+    .screen.active > .hero-card,
+    .screen.active > .quick-grid,
+    .screen.active > .home-wallet-strip,
+    .screen.active > .wallet-grid,
+    .screen.active > .kpi-grid,
+    .screen.active > .charts-grid,
+    .screen.active > .history-toolbar-row,
+    .screen.active > .history-summary-strip,
+    .screen.active > #historyListWrap,
+    .screen.active > .settings-section {
+      animation: itemFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .screen.active > .quick-grid,
+    .screen.active > .home-wallet-strip,
+    .screen.active > .history-toolbar-row { animation-delay: 40ms; }
+    .screen.active > .wallet-grid,
+    .screen.active > .kpi-grid,
+    .screen.active > .history-summary-strip { animation-delay: 80ms; }
+    .screen.active > .charts-grid,
+    .screen.active > #historyListWrap { animation-delay: 120ms; }
+    #screen-settings.active > .settings-section:nth-of-type(2) { animation-delay: 40ms; }
+    #screen-settings.active > .settings-section:nth-of-type(3) { animation-delay: 80ms; }
+    #screen-settings.active > .settings-section:nth-of-type(n+4) { animation-delay: 120ms; }
+
+    @keyframes itemFadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     @keyframes screenEnter {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
@@ -496,7 +526,7 @@
       font-size: 14px;
       font-weight: 700;
       white-space: nowrap;
-      transition: opacity 0.15s ease, transform 100ms ease, background-color 0.15s ease;
+      transition: transform 120ms ease, background-color 150ms ease, opacity 150ms ease;
     }
 
     button svg {
@@ -967,10 +997,10 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: transform 100ms ease, background-color 0.15s ease;
+      transition: transform 120ms ease, background-color 150ms ease;
     }
     .hero-action-btn:hover { background: rgba(255, 255, 255, 0.28); }
-    .hero-action-btn:active { transform: scale(0.96); }
+    .hero-action-btn:active { transform: scale(0.975); }
 
     .quick-grid {
       display: grid;
@@ -1003,8 +1033,8 @@
       background: #1A1F2E;
       box-shadow: none;
     }
-    .quick-tile { transition: transform 100ms ease, border-color 0.15s ease, background-color 0.2s ease; }
-    .quick-tile:active { transform: scale(0.96); }
+    .quick-tile { transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease; }
+    .quick-tile:active { transform: scale(0.975); }
     @media (hover: hover) {
       .quick-tile:hover { border-color: var(--accent-light); }
     }
@@ -1049,7 +1079,7 @@
       color: var(--text);
       text-align: left;
       scroll-snap-align: start;
-      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+      transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
       -webkit-user-select: none;
       user-select: none;
       -webkit-touch-callout: none;
@@ -1059,7 +1089,7 @@
     .home-wallet-mini-card.is-bank { background: linear-gradient(135deg, var(--surface) 0%, var(--accent-tint) 165%); }
     .home-wallet-mini-card.is-ewallet { background: linear-gradient(135deg, var(--surface) 0%, var(--success-tint) 165%); }
     .home-wallet-mini-card.is-cash { background: linear-gradient(135deg, var(--surface) 0%, var(--warning-tint) 165%); }
-    .home-wallet-mini-card:active { transform: scale(0.97); background: var(--surface-muted); }
+    .home-wallet-mini-card:active { transform: scale(0.975); background: var(--surface-muted); }
     @media (hover: hover) {
       .home-wallet-mini-card:hover { border-color: var(--accent-light); background: var(--surface-muted); }
     }
@@ -1165,7 +1195,7 @@
     @media (hover: hover) {
       .tx-row:hover { background: var(--surface-muted); }
     }
-    .tx-row:active { background: var(--surface-muted); transform: scale(0.96); }
+    .tx-row:active { background: var(--surface-muted); transform: scale(0.975); }
 
     .tx-badge {
       width: 44px;
@@ -1358,9 +1388,10 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      transition: background-color 150ms ease, border-color 150ms ease;
+      transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
     }
     .wallet-row:last-child { margin-bottom: 0; }
+    .wallet-row:active { transform: scale(0.975); background-color: var(--surface-muted); }
 
     .wallet-icon {
       width: 38px;
@@ -2394,7 +2425,7 @@
       transition: padding-bottom 180ms ease;
     }
     .modal-backdrop.open { display: flex; }
-    .modal-backdrop.open { animation: backdropFadeIn 160ms ease both; }
+    .modal-backdrop.open { animation: backdropFadeIn 180ms ease both; }
     body.keyboard-open .modal-backdrop { transition: padding-bottom 180ms ease; }
     @keyframes backdropFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
@@ -2473,8 +2504,8 @@
       transition: max-height 180ms ease, padding-bottom 180ms ease;
     }
     body.keyboard-open .modal-sheet { transition: max-height 180ms ease, padding-bottom 180ms ease; }
-    .modal-backdrop.open .modal-sheet { animation: sheetEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @keyframes sheetEnter { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    .modal-backdrop.open .modal-sheet { animation: sheetEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes sheetEnter { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @media (min-width: 640px) {
       .modal-sheet { border-radius: 24px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); }
     }
@@ -2486,8 +2517,7 @@
       margin-bottom: 18px;
     }
     .modal-title { font-size: 18px; font-weight: 800; }
-    .micro-enter { animation: microEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @keyframes microEnter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .micro-enter { animation: itemFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     .balance-refresh { animation: balanceRefresh 150ms ease both; }
     @keyframes balanceRefresh { from { opacity: 0.45; } to { opacity: 1; } }
 

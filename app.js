@@ -13,6 +13,13 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v32-page-anim',
+        title: 'Animasi Elemen Halaman',
+        message: 'Kartu, daftar transaksi, tombol, dan modal kini dilengkapi animasi halus agar aplikasi terasa lebih hidup.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v31-titlecase-submit',
         title: 'Pembaruan Catat Cuan',
         message: 'Judul transaksi kini otomatis berformat huruf besar di awal kata saat disimpan, serta penyempurnaan tampilan & performa.',
@@ -1199,6 +1206,10 @@
       }
 
       const recent = sortTxDesc(state.transactions).slice(0, 6);
+      if (pendingTabEntrance === 'home') {
+        staggerEntrance(walletsPreview?.querySelectorAll('.home-wallet-mini-card') || []);
+        staggerEntrance(document.querySelectorAll('#screen-home .quick-tile, #screen-home .hero-action-btn'));
+      }
       const listEl = document.getElementById('homeRecentList');
       if (listEl) {
         const groups = new Map();
@@ -1340,9 +1351,9 @@
     }
 
     function staggerEntrance(items) {
-      Array.from(items).slice(0, 6).forEach((item, index) => {
+      Array.from(items).slice(0, 12).forEach((item, index) => {
         item.classList.add('micro-enter');
-        item.style.animationDelay = `${index * 30}ms`;
+        item.style.animationDelay = `${Math.min(index * 40, 240)}ms`;
       });
     }
 
@@ -1421,6 +1432,7 @@
           <div class="kpi-val tabular">${savingRate}%</div>
         </div>
       `;
+      if (pendingTabEntrance === 'stats') staggerEntrance(document.querySelectorAll('#statsKpiGrid .kpi-card'));
 
       document.getElementById('topCatMonthLabel').textContent = periodLabel;
       const catMap = {};
@@ -1451,6 +1463,7 @@
           `;
         }).join('');
       }
+      if (pendingTabEntrance === 'stats') staggerEntrance(topEl.querySelectorAll('.cat-bar-item'));
 
       if (window.Chart) renderCharts(monthlyTotals, activeTxs, selectedMonth);
       if (window.lucide) lucide.createIcons();
@@ -1784,6 +1797,7 @@
         <div class="date-header">${escapeHtml(formatDateIndo(d))}</div>
         <div class="tx-list">${items.map(buildTxRowHTML).join('')}</div>
       `).join('');
+      if (pendingTabEntrance === 'history') staggerEntrance(wrap.querySelectorAll('.tx-row'));
       if (window.lucide) lucide.createIcons();
       fitAllCurrencyTexts();
     }
