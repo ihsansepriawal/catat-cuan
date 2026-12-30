@@ -11,6 +11,15 @@
     const PIN_LENGTH = 6;
     const APP_VERSION = '2026.12.30-1';
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
+    const APP_UPDATES = [
+      {
+        id: 'update-v31-titlecase-submit',
+        title: 'Pembaruan Catat Cuan',
+        message: 'Judul transaksi kini otomatis berformat huruf besar di awal kata saat disimpan, serta penyempurnaan tampilan & performa.',
+        time: 'Terbaru',
+        type: 'info'
+      }
+    ];
     const SEEN_APP_VERSION_KEY = 'cc_seen_app_version';
     const DISMISSED_UPDATE_NOTIFICATIONS_KEY = 'cc_dismissed_notifications';
 
@@ -782,6 +791,10 @@
       (state.settings.appUpdateNotifications || []).forEach(item => items.push({
         id: `update-${item.version}`, type: 'update', unread: true, priority: 0,
         sortDate: item.sortDate || `${getTodayStr()} 00:00`, targetTab: 'home', title: item.title, body: item.summary
+      }));
+      APP_UPDATES.forEach(item => items.push({
+        id: item.id, type: item.type, priority: 0, sortDate: '9999-12-31 23:59', targetTab: 'home',
+        title: item.title, body: item.message, time: item.time
       }));
       state.wallets.forEach(wallet => {
         const balance = getWalletBalance(wallet.id);
