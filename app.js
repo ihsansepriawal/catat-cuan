@@ -9,6 +9,7 @@
     const DB_NAME = 'catat_cuan_db';
     const DB_VERSION = 1;
     const PIN_LENGTH = 6;
+    const PIN_SESSION_UNLOCKED_KEY = 'app_pin_session_unlocked';
     const APP_VERSION = '2026.12.30-1';
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     // Simpan maksimal 3 pembaruan terbaru dengan tanggal asli (DD MMM YYYY).
@@ -2392,6 +2393,7 @@
         clearTimeout(pinErrorTimer);
         pinErrorTimer = null;
         clearPinEntry();
+        setPinSessionUnlocked(true);
         document.getElementById('pinLockOverlay').hidden = true;
         return;
       }
@@ -2403,6 +2405,21 @@
         pinErrorTimer = null;
         clearPinEntry();
       }, 350);
+    }
+
+    function isPinSessionUnlocked() {
+      try {
+        return sessionStorage.getItem(PIN_SESSION_UNLOCKED_KEY) === '1';
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function setPinSessionUnlocked(unlocked) {
+      try {
+        if (unlocked) sessionStorage.setItem(PIN_SESSION_UNLOCKED_KEY, '1');
+        else sessionStorage.removeItem(PIN_SESSION_UNLOCKED_KEY);
+      } catch (err) {}
     }
 
     function isPinLockEnabled() {
@@ -2537,6 +2554,7 @@
           clearTimeout(pinErrorTimer);
           pinErrorTimer = null;
           clearPinEntry();
+          setPinSessionUnlocked(true);
           document.getElementById('pinLockOverlay').hidden = true;
         }
       } catch (err) {
@@ -3085,6 +3103,7 @@
         if (state.settings.pinHash) {
           state.settings.pinEnabled = true;
           if (await saveState()) {
+            setPinSessionUnlocked(true);
             renderAll();
             await showPinLockIfEnabled(false);
           }
@@ -3215,6 +3234,8 @@
         return;
       }
       closeModal('pinSetupModal');
+      if (completedFlow === 'setup' || completedFlow === 'recovery-reset') setPinSessionUnlocked(true);
+      else if (completedFlow === 'verify-disable') setPinSessionUnlocked(false);
       if (completedFlow === 'recovery-reset') document.getElementById('pinLockOverlay').hidden = true;
       renderAll();
       await showPinLockIfEnabled(false);
@@ -3398,7 +3419,10 @@
       else if (e.target.closest('#pinBiometricBtn')) await authenticateBiometric();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && shouldAutoLockApp()) openPinLockOverlay();
+      if (document.visibilityState === 'hidden' && shouldAutoLockApp()) {
+        setPinSessionUnlocked(false);
+        openPinLockOverlay();
+      }
     });
     window.addEventListener('keydown', async (e) => {
       if (document.getElementById('pinLockOverlay').hidden) return;
@@ -3696,6 +3720,7 @@
         localStorage.removeItem(PROFILE_NAME_KEY);
         localStorage.removeItem(SETUP_COMPLETED_KEY);
       } catch (err) {}
+      setPinSessionUnlocked(false);
       saveUIPreferences();
       closeModal('deleteAllDataModal');
       closeModal('forgotPinModal');
@@ -3842,7 +3867,12 @@
         updateBottomNavIndicator(state.activeTab || 'home');
         syncThemeColor();
         setSetupVisibility(!state.setupCompleted);
-        await openPinLockOverlay();
+        if (isPinLockEnabled() && !shouldAutoLockApp() && isPinSessionUnlocked()) {
+          await showPinLockIfEnabled(false);
+        } else {
+          if (shouldAutoLockApp()) setPinSessionUnlocked(false);
+          await openPinLockOverlay();
+        }
       } catch (err) {
         console.error('Gagal memulai penyimpanan IndexedDB:', err);
         state = applyUIPreferences(normalizeStateSettings(createBlankState()));
