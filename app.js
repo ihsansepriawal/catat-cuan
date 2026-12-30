@@ -3853,19 +3853,7 @@
     }
 
     function requestSafeUpdateReload() {
-      if (!pendingUpdateReload || isReloadingForUpdate) return;
-      const modalOpen = !!document.querySelector('.modal-backdrop.open');
-      const activeElement = document.activeElement;
-      const editingInput = activeElement instanceof Element && activeElement.matches('input, textarea');
-      if (modalOpen || editingInput) {
-        if (!updateReloadToastShown) {
-          showToast('Pembaruan siap — memuat ulang saat selesai...', 'info');
-          updateReloadToastShown = true;
-        }
-        return;
-      }
-      isReloadingForUpdate = true;
-      window.location.reload();
+      // Tidak memaksa reload otomatis saat refresh manual agar tidak terjadi double-refresh.
     }
 
     async function registerServiceWorker() {
@@ -3884,15 +3872,15 @@
 
     if ('serviceWorker' in navigator) {
       let hadControllerAtLoad = !!navigator.serviceWorker.controller;
+      let controllerChangeHandled = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadControllerAtLoad) {
           hadControllerAtLoad = true;
           return;
         }
-        pendingUpdateReload = true;
-        requestSafeUpdateReload();
+        if (controllerChangeHandled) return;
+        controllerChangeHandled = true;
       });
-      document.addEventListener('focusout', requestSafeUpdateReload);
     }
 
     /* =========================================================================
