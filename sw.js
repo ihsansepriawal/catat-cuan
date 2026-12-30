@@ -1,4 +1,4 @@
-const CACHE_NAME = 'catat-cuan-v79';
+const CACHE_NAME = 'catat-cuan-v80';
 const ASSETS = [
   './',
   './index.html',
