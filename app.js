@@ -1349,17 +1349,18 @@
                     : (w.type || 'Dompet');
                   const amount = state.hideBalance ? 'Rp •••••' : formatRp(balance);
                   return `
-                    <div class="wallet-row">
-                      <div class="wallet-icon"><i data-lucide="${group.icon}" aria-hidden="true"></i></div>
-                      <div class="wallet-row-main">
-                        <div class="wallet-name">${escapeHtml(w.name)}</div>
-                        <div class="wallet-account-line">
-                          <div class="wallet-sub">${escapeHtml(maskedAccount)}</div>
-                          ${hasCopyableAccount ? `<button type="button" class="wallet-copy-btn" data-copy-account="${escapeHtml(account)}" aria-label="Salin nomor rekening atau akun ${escapeHtml(w.name)}" title="Salin nomor rekening atau akun"><i data-lucide="copy" aria-hidden="true"></i></button>` : ''}
+                    <div class="wallet-row wallet-card">
+                      <div class="wallet-card-left">
+                        <div class="wallet-icon"><i data-lucide="${group.icon}" aria-hidden="true"></i></div>
+                        <div class="wallet-card-info">
+                          <div class="wallet-account-line">
+                            <span class="wallet-name">${escapeHtml(w.name)}</span>
+                            ${hasCopyableAccount ? `<span class="wallet-account-separator" aria-hidden="true">·</span><span class="wallet-sub">${escapeHtml(maskedAccount)}</span><button type="button" class="wallet-copy-btn" data-copy-account="${escapeHtml(account)}" aria-label="Salin nomor rekening atau akun ${escapeHtml(w.name)}" title="Salin nomor rekening atau akun"><i data-lucide="copy" aria-hidden="true"></i></button>` : ''}
+                          </div>
+                          <div class="wallet-bal wallet-balance tabular${balance < 0 && !state.hideBalance ? ' negative wallet-balance-negative text-orange' : ''}">${escapeHtml(amount)}</div>
                         </div>
-                        <div class="wallet-bal tabular${balance < 0 && !state.hideBalance ? ' negative' : ''}">${escapeHtml(amount)}</div>
                       </div>
-                      <div class="wallet-btns">
+                      <div class="wallet-btns wallet-card-actions">
                         <button type="button" class="wallet-icon-btn" data-edit-wallet="${escapeHtml(w.id)}" title="Edit dompet" aria-label="Edit ${escapeHtml(w.name)}">
                           <i data-lucide="pencil" aria-hidden="true"></i>
                         </button>
