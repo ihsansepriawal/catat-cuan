@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=64">
+  <link rel="stylesheet" href="styles.css?v=66">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -194,15 +194,17 @@
           </div>
         </div>
 
-        <div class="hero-card">
-          <div class="balance-label-row">Total Aset Bersih</div>
-          <div class="balance-amount tabular" id="walletsTotalNet">Rp 0</div>
-          <div class="balance-meta" id="walletsCountMeta" style="margin-bottom:0;">5 dompet aktif</div>
+        <div class="hero-card wallet-hero-card">
+          <div class="wallet-hero-summary">
+            <div class="balance-label-row">Total Aset Bersih</div>
+            <div class="balance-amount tabular" id="walletsTotalNet">Rp 0</div>
+            <div class="balance-meta" id="walletsCountMeta">5 dompet aktif</div>
+          </div>
           <div class="wallet-hero-actions">
-            <button class="btn btn-primary" id="addWalletBtn" aria-label="Tambah Dompet">
+            <button type="button" class="wallet-hero-tile wallet-hero-tile-primary" id="addWalletBtn" aria-label="Tambah Dompet">
               <i data-lucide="plus" aria-hidden="true"></i><span>Tambah</span>
             </button>
-            <button class="btn btn-secondary" id="walletsTransferBtn" aria-label="Transfer Antar Dompet">
+            <button type="button" class="wallet-hero-tile wallet-hero-tile-secondary" id="walletsTransferBtn" aria-label="Transfer Antar Dompet">
               <i data-lucide="arrow-left-right" aria-hidden="true"></i><span>Transfer</span>
             </button>
           </div>
@@ -746,7 +748,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=66" defer></script>
+  <script src="app.js?v=68" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">

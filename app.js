@@ -1355,7 +1355,7 @@
                         <div class="wallet-card-info">
                           <div class="wallet-account-line">
                             <span class="wallet-name">${escapeHtml(w.name)}</span>
-                            ${hasCopyableAccount ? `<span class="wallet-account-separator" aria-hidden="true">·</span><span class="wallet-sub">${escapeHtml(maskedAccount)}</span><button type="button" class="wallet-copy-btn" data-copy-account="${escapeHtml(account)}" aria-label="Salin nomor rekening atau akun ${escapeHtml(w.name)}" title="Salin nomor rekening atau akun"><i data-lucide="copy" aria-hidden="true"></i></button>` : ''}
+                            ${hasCopyableAccount ? `<span class="wallet-sub">${escapeHtml(maskedAccount)}</span><button type="button" class="wallet-copy-btn" data-copy-account="${escapeHtml(account)}" aria-label="Salin nomor rekening atau akun ${escapeHtml(w.name)}" title="Salin nomor rekening atau akun"><i data-lucide="copy" aria-hidden="true"></i></button>` : ''}
                           </div>
                           <div class="wallet-bal wallet-balance tabular${balance < 0 && !state.hideBalance ? ' negative wallet-balance-negative text-orange' : ''}">${escapeHtml(amount)}</div>
                         </div>
