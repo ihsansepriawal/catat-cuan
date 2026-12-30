@@ -2317,7 +2317,8 @@
     .settings-security-action-row .settings-row-copy strong { font-size: 12px; }
     .settings-security-action-row .btn { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 11px; }
     .settings-preferences-card .settings-management-row { border: 0; }
-    .settings-preferences-card .settings-management-row + .settings-management-row { border-top: 1px solid var(--border); }
+    .settings-preferences-card .settings-management-row + .settings-management-row,
+    .settings-preferences-card .settings-management-row + input[type="file"] + .settings-management-row { border-top: 1px solid var(--border); }
     .settings-backup-card { margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
     .settings-backup-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
     .settings-backup-heading > svg { width: 19px; height: 19px; flex: 0 0 19px; color: var(--accent); }
