@@ -15,7 +15,7 @@
     const DISMISSED_UPDATE_NOTIFICATIONS_KEY = 'cc_dismissed_notifications';
 
     function toTitleCase(str) {
-      return String(str || '').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+      return String(str || '').trim().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
     }
 
     const CATEGORIES = {
@@ -3254,14 +3254,10 @@
     });
 
     // Forms: Transaction
-    document.getElementById('txTitle').addEventListener('blur', (e) => {
-      e.target.value = toTitleCase(e.target.value);
-    });
-
     document.getElementById('txForm').onsubmit = async (e) => {
       e.preventDefault();
       const amount = parseCurrencyInput(document.getElementById('txAmount').value);
-      const title = toTitleCase(document.getElementById('txTitle').value.trim());
+      const title = toTitleCase(document.getElementById('txTitle').value);
       let valid = true;
       document.getElementById('txAmountErr').classList.toggle('show', !(amount > 0));
       if (!(amount > 0)) valid = false;
