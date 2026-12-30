@@ -3669,12 +3669,21 @@
       await openDatabase();
       const previousBackupAt = state.settings.lastBackupAt;
       try {
-        state.settings.lastBackupAt = new Date().toISOString();
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const exportedAt = new Date().toISOString();
+        state.settings.lastBackupAt = exportedAt;
+        const dataSnapshot = JSON.parse(JSON.stringify(state));
+        const payload = {
+          app: 'Catat Cuan',
+          version: APP_VERSION,
+          exportedAt,
+          data: dataSnapshot
+        };
+        const dateStr = exportedAt.slice(0, 10);
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'catat-cuan-backup.json';
+        a.download = `catat-cuan-backup-${dateStr}.json`;
         a.click();
         URL.revokeObjectURL(url);
         await saveState();
@@ -3697,19 +3706,27 @@
       reader.onload = async (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          const validation = validateImportedBackup(parsed);
+          const backupData = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            && parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data))
+            ? parsed.data
+            : parsed;
+          const validation = validateImportedBackup(backupData);
           if (!validation.valid) {
             showToast(validation.message, 'warning');
+            return;
+          }
+
+          if (!window.confirm('Pulihkan data dari file cadangan? Data saat ini akan digantikan.')) {
             return;
           }
 
           const importingDuringSetup = !document.getElementById('setupOverlay').hidden;
           state = normalizeStateSettings({
             ...createSeedState(),
-            ...parsed,
+            ...backupData,
             wallets: validation.wallets,
             transactions: validation.transactions,
-            userName: parsed.userName || localStorage.getItem(PROFILE_NAME_KEY) || '',
+            userName: backupData.userName || localStorage.getItem(PROFILE_NAME_KEY) || '',
             setupCompleted: true
           });
           const saved = await saveState();
@@ -3720,7 +3737,7 @@
           await openPinLockOverlay();
           showToast('Backup JSON berhasil diimpor');
         } catch (err) {
-          showToast('Gagal membaca file JSON');
+          showToast('File JSON tidak valid atau gagal dibaca', 'warning');
         }
       };
       reader.readAsText(file);
@@ -3729,6 +3746,24 @@
 
     document.getElementById('deleteAllDataBtn').onclick = () => openModal('deleteAllDataModal');
     document.getElementById('confirmDeleteAllDataBtn').onclick = async () => {
+      const deleteModal = document.getElementById('deleteAllDataModal');
+      const isForgotPinReset = deleteModal.classList.contains('pin-forgot-confirm');
+      if (!isForgotPinReset) {
+        if (isPinLockEnabled()) {
+          const pinAttempt = window.prompt('Masukkan PIN saat ini untuk konfirmasi hapus semua data:');
+          if (pinAttempt === null) return;
+          if (!(await verifyPinHash(pinAttempt.trim(), state.settings.pinHash))) {
+            showToast('PIN salah. Penghapusan dibatalkan.', 'warning');
+            return;
+          }
+        }
+        const confirmText = window.prompt('Ketik HAPUS untuk menghapus semua data secara permanen:');
+        if (confirmText !== 'HAPUS') {
+          showToast('Penghapusan dibatalkan');
+          return;
+        }
+      }
+
       state = applyUIPreferences(normalizeStateSettings(createBlankState()));
       state.settings.pinEnabled = false;
       state.settings.pinHash = '';
@@ -3737,27 +3772,30 @@
       state.settings.biometricEnabled = false;
       state.settings.biometricCredentialId = '';
       try {
-        localStorage.removeItem(PROFILE_NAME_KEY);
-        localStorage.removeItem(SETUP_COMPLETED_KEY);
+        [
+          STORAGE_KEY,
+          UI_PREFERENCES_KEY,
+          THEME_BOOTSTRAP_KEY,
+          PROFILE_NAME_KEY,
+          SETUP_COMPLETED_KEY,
+          SEEN_APP_VERSION_KEY,
+          DISMISSED_UPDATE_NOTIFICATIONS_KEY
+        ].forEach(key => localStorage.removeItem(key));
       } catch (err) {}
       setPinSessionUnlocked(false);
+      try { sessionStorage.removeItem(LAST_TAB_SESSION_KEY); } catch (err) {}
       saveUIPreferences();
       closeModal('deleteAllDataModal');
       closeModal('forgotPinModal');
       document.getElementById('pinLockOverlay').hidden = true;
       document.documentElement.classList.remove('pin-boot-locked');
-      document.getElementById('setupWalletRows').innerHTML = '';
-      setSetupVisibility(true);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      document.getElementById('setupUserName').focus({ preventScroll: true });
       try {
         await showPinLockIfEnabled(false);
         await saveState();
-        renderAll();
       } catch (err) {
-        console.warn('Gagal menyelesaikan render setelah reset data:', err);
+        console.warn('Gagal menyimpan status reset data:', err);
       }
-      showToast('Semua data dihapus');
+      window.location.reload();
     };
 
     let deferredInstallPrompt = null;

@@ -2187,9 +2187,10 @@
     .settings-backup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
     .settings-backup-actions .btn { width: 100%; height: 38px; min-height: 38px; padding: 0 10px; gap: 6px; justify-content: center; font-size: 12px; }
     .settings-backup-actions .btn svg { width: 14px; height: 14px; }
-    .settings-management-row.settings-delete-row { color: var(--danger); }
+    .settings-management-row.settings-delete-row,
+    .settings-management-row.settings-delete-row .settings-row-copy strong { color: var(--danger-text); }
     .settings-management-row.settings-delete-row > svg:first-child,
-    .settings-management-row.settings-delete-row > svg:last-child { color: var(--danger); }
+    .settings-management-row.settings-delete-row > svg:last-child { color: var(--danger-text); }
     .settings-profile-controls, .category-add-row { display: flex; align-items: center; gap: 8px; }
     .settings-profile-controls .input, .category-add-row .input { flex: 1; min-width: 0; }
 
