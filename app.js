@@ -13,6 +13,20 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v38-fix-edit-transfer-buttons',
+        title: 'Perbaikan Tombol Edit Transfer',
+        message: 'Tampilan tombol Simpan, Hapus, dan Batal pada modal Edit Transfer kini lebih rapi dan tidak bertabrakan di layar ponsel.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
+        id: 'update-v37-edit-transfer',
+        title: 'Transfer Bisa Diedit',
+        message: 'Transaksi transfer kini dapat diketuk untuk mengedit nominal, dompet asal/tujuan, tanggal, atau catatan dengan penyesuaian saldo otomatis.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v36-remove-accent-check',
         title: 'Chip Warna Lebih Bersih',
         message: 'Ikon centang pada pilihan warna aksen dihapus agar tampilan Pengaturan lebih minimalis dan rapi.',
@@ -219,6 +233,7 @@
     const balanceRefreshAnimations = new WeakMap();
     let donutType = 'expense';
     let txModalType = 'expense';
+    let editingTransferId = null;
     let historyType = 'all';
     let pinFlow = 'setup';
     let pendingRecoveryCode = '';
@@ -2003,6 +2018,14 @@
       if (id === 'recoveryCodeModal' && !recoveryCodeCloseAllowed) return;
       if (modal.contains(document.activeElement)) document.activeElement.blur?.();
       modal.classList.remove('open');
+      if (id === 'transferModal') {
+        editingTransferId = null;
+        modal.classList.remove('is-editing-transfer');
+        document.getElementById('trId').value = '';
+        document.getElementById('transferModalTitle').textContent = 'Transfer';
+        document.getElementById('trSubmitLabel').textContent = 'Kirim Transfer';
+        document.getElementById('trDeleteBtn').style.display = 'none';
+      }
       if (!document.querySelector('.modal-backdrop.open')) {
         document.documentElement.style.setProperty('--kb-offset', '0px');
         document.body.classList.remove('keyboard-open');
@@ -2531,12 +2554,15 @@
       }
       document.querySelectorAll('#transferForm .form-error').forEach(e => e.classList.remove('show'));
       document.getElementById('transferForm').reset();
+      editingTransferId = editTransfer?.id || null;
+      document.getElementById('transferModal').classList.toggle('is-editing-transfer', !!editTransfer);
       fillWalletSelect(document.getElementById('trFrom'), editTransfer?.walletId || fromId || state.wallets[0]?.id);
       const other = state.wallets.find(w => w.id !== document.getElementById('trFrom').value);
       fillWalletSelect(document.getElementById('trTo'), editTransfer?.toWalletId || other?.id);
       document.getElementById('trId').value = editTransfer?.id || '';
-      document.getElementById('transferModalTitle').textContent = editTransfer ? 'Edit Transfer' : 'Transfer Antar Dompet';
+      document.getElementById('transferModalTitle').textContent = editTransfer ? 'Edit Transfer' : 'Transfer';
       document.getElementById('trAmount').value = editTransfer ? formatCurrencyInput(editTransfer.amount) : '';
+      document.getElementById('trDate').value = editTransfer?.date || getTodayStr();
       document.getElementById('trNote').value = editTransfer?.note || '';
       document.getElementById('trDeleteBtn').style.display = editTransfer ? 'inline-flex' : 'none';
       document.getElementById('trSubmitLabel').textContent = editTransfer ? 'Simpan Perubahan' : 'Kirim Transfer';
@@ -2599,7 +2625,7 @@
       if (editTxBtn) {
         const tx = state.transactions.find(t => t.id === editTxBtn.dataset.editTx);
         if (tx && tx.type !== 'transfer') openTxModal(tx.type, tx);
-        else if (tx) showToast(`Transfer ${displayRp(tx.amount)} (${getWalletName(tx.walletId)} → ${getWalletName(tx.toWalletId)})`);
+        else if (tx) openTransferModal(tx.walletId, tx);
         return;
       }
 
@@ -3378,7 +3404,7 @@
       const fromId = document.getElementById('trFrom').value;
       const toId = document.getElementById('trTo').value;
       const amount = parseCurrencyInput(document.getElementById('trAmount').value);
-      const transferId = document.getElementById('trId').value;
+      const transferId = editingTransferId || document.getElementById('trId').value;
       const existingTransfer = transferId ? state.transactions.find(tx => tx.id === transferId && tx.type === 'transfer') : null;
       const oldTransferAmount = Number(existingTransfer?.amount) || 0;
       const fromBal = getWalletBalance(fromId)
@@ -3401,7 +3427,7 @@
         category: 'Top Up e-Wallet',
         walletId: fromId,
         toWalletId: toId,
-        date: existingTransfer?.date || getTodayStr(),
+        date: document.getElementById('trDate').value || getTodayStr(),
         time: existingTransfer?.time || 'Baru saja',
         note: document.getElementById('trNote').value.trim()
       };
@@ -3419,7 +3445,7 @@
     };
 
     document.getElementById('trDeleteBtn').onclick = async () => {
-      const id = document.getElementById('trId').value;
+      const id = editingTransferId || document.getElementById('trId').value;
       state.transactions = state.transactions.filter(tx => tx.id !== id);
       await saveState();
       closeModal('transferModal');

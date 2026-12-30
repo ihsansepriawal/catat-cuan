@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=53">
+  <link rel="stylesheet" href="styles.css?v=55">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -652,6 +652,10 @@
           <div class="form-error" id="trAmountErr">Masukkan nominal yang valid dan tidak melebihi saldo asal.</div>
         </div>
         <div class="form-group">
+          <label class="form-label" for="trDate">Tanggal</label>
+          <input type="date" id="trDate" class="input" />
+        </div>
+        <div class="form-group">
           <label class="form-label" for="trNote">Catatan (Opsional)</label>
           <input type="text" id="trNote" class="input" placeholder="Misal: Top Up GoPay mingguan" />
         </div>
@@ -742,7 +746,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=55" defer></script>
+  <script src="app.js?v=57" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
