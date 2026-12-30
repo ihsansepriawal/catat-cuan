@@ -1758,10 +1758,24 @@
       min-height: 44px;
       padding: 0 14px;
       border-radius: var(--radius-ctrl);
-      background: var(--surface);
+      background-color: var(--surface);
       border: 1px solid var(--border);
       font-size: 14px;
       font-weight: 500;
+    }
+    select, .select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236E748A' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-position: right 14px center;
+      background-repeat: no-repeat;
+      background-size: 14px 14px;
+      padding-right: 38px !important;
+    }
+    [data-theme="dark"] select,
+    [data-theme="dark"] .select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239AA2BA' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     }
     .search-input { padding-left: 42px; }
     #historySearch::placeholder { font-size: 13.5px; letter-spacing: 0; }
@@ -2666,8 +2680,8 @@
       overscroll-behavior-y: contain;
       -webkit-overflow-scrolling: touch;
       background: var(--surface);
-      border-radius: 20px;
-      padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+      border-radius: 18px;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
       border: 1px solid var(--border);
       transition: max-height 180ms ease, padding-bottom 180ms ease;
     }
@@ -2675,16 +2689,25 @@
     .modal-backdrop.open .modal-sheet { animation: sheetEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     @keyframes sheetEnter { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @media (min-width: 640px) {
-      .modal-sheet { border-radius: 24px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); }
+      .modal-sheet { border-radius: 18px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
     }
 
     .modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
-    .modal-title { font-size: 18px; font-weight: 800; }
+    .modal-title { font-size: 17px; font-weight: 800; }
+    .modal-header .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+    }
+    .modal-header .icon-btn svg {
+      width: 16px;
+      height: 16px;
+    }
     .micro-enter { animation: itemFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     .balance-refresh { animation: balanceRefresh 150ms ease both; }
     @keyframes balanceRefresh { from { opacity: 0.45; } to { opacity: 1; } }
@@ -2714,13 +2737,29 @@
     .type-tab.active.expense { background: var(--surface); color: var(--danger); }
     .type-tab.active.income { background: var(--surface); color: var(--success); }
 
-    .form-group { margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
     .form-label {
       display: block;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text-muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
+    }
+    .modal-sheet .input,
+    .modal-sheet .select,
+    .modal-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    .modal-sheet select,
+    .modal-sheet textarea {
+      min-height: 40px;
+      padding: 9px 12px;
+      border-radius: 10px;
+    }
+    .modal-sheet input[type="date"] {
+      padding-right: 12px;
+    }
+    .modal-sheet input[type="date"]::-webkit-calendar-picker-indicator {
+      margin-right: 2px;
+      cursor: pointer;
     }
     .form-error {
       display: none;
@@ -2734,9 +2773,16 @@
     .modal-footer {
       display: flex;
       gap: 10px;
-      margin-top: 18px;
+      margin-top: 14px;
     }
-    .modal-footer .btn { flex: 1; min-width: 0; padding: 0 12px; }
+    .modal-footer .btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      padding: 9px 14px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
     #transferModal.is-editing-transfer .modal-footer {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2754,8 +2800,8 @@
     #transferModal.is-editing-transfer .modal-footer .btn > svg { flex-shrink: 0; }
 
     @media (max-width: 400px) {
-      .modal-footer { gap: 6px; }
-      .modal-footer .btn { padding: 0 8px; font-size: 12px; gap: 5px; }
+      .modal-footer { gap: 8px; }
+      .modal-footer .btn { padding: 9px 12px; font-size: 13px; gap: 5px; }
     }
 
     .toast-wrap {
