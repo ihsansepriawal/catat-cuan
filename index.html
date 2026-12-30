@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="styles.css?v=53">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -363,22 +363,23 @@
 
         <section class="settings-section">
           <h2 class="settings-section-label">Tema</h2>
-          <div class="settings-theme-bar settings-quick-card">
-            <div class="settings-theme-mode">
-              <i data-lucide="moon" id="settingsThemeIcon" aria-hidden="true"></i>
-              <strong>Mode Gelap</strong>
+          <div class="settings-theme-card">
+            <div class="settings-theme-row settings-theme-mode">
+              <strong>Mode Tampilan</strong>
               <span class="settings-sr-only" id="settingsThemeStatus">Terang</span>
-              <label class="switch" aria-label="Toggle mode gelap"><input type="checkbox" id="settingsThemeToggle" /><span class="slider"></span></label>
+              <div class="theme-mode-segment" role="group" aria-label="Pilih mode tampilan">
+                <button type="button" class="theme-mode-btn" data-theme-mode="light" aria-pressed="true"><i data-lucide="sun" aria-hidden="true"></i><span>Terang</span></button>
+                <button type="button" class="theme-mode-btn" data-theme-mode="dark" aria-pressed="false"><i data-lucide="moon" aria-hidden="true"></i><span>Gelap</span></button>
+              </div>
             </div>
-            <span class="settings-theme-divider" aria-hidden="true"></span>
-            <div class="settings-theme-colors">
+            <div class="settings-theme-row settings-theme-colors">
               <strong>Warna Aksen</strong>
               <span class="settings-sr-only" id="currentAccentLabel">Indigo aktif</span>
               <div class="accent-color-swatches" id="colorThemeGrid" aria-label="Pilih warna aksen">
-                <button type="button" class="accent-swatch active" data-theme="indigo" title="Indigo" aria-label="Pilih warna Indigo" aria-pressed="true"><i data-lucide="check"></i></button>
-                <button type="button" class="accent-swatch" data-theme="rose" title="Rose" aria-label="Tema Rose" aria-pressed="false"><i data-lucide="check"></i></button>
-                <button type="button" class="accent-swatch" data-theme="sunset" title="Coral" aria-label="Pilih warna Coral" aria-pressed="false"><i data-lucide="check"></i></button>
-                <button type="button" class="accent-swatch" data-theme="midnight" title="Slate" aria-label="Pilih warna Slate" aria-pressed="false"><i data-lucide="check"></i></button>
+                <button type="button" class="accent-swatch" data-theme="indigo" title="Indigo" aria-label="Pilih warna Indigo" aria-pressed="false"><span class="accent-swatch-dot"></span><span>Indigo</span></button>
+                <button type="button" class="accent-swatch" data-theme="rose" title="Rose" aria-label="Pilih warna Rose" aria-pressed="false"><span class="accent-swatch-dot"></span><span>Rose</span></button>
+                <button type="button" class="accent-swatch" data-theme="sunset" title="Coral" aria-label="Pilih warna Coral" aria-pressed="false"><span class="accent-swatch-dot"></span><span>Coral</span></button>
+                <button type="button" class="accent-swatch" data-theme="midnight" title="Slate" aria-label="Pilih warna Slate" aria-pressed="false"><span class="accent-swatch-dot"></span><span>Slate</span></button>
               </div>
             </div>
           </div>
@@ -741,7 +742,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=52" defer></script>
+  <script src="app.js?v=55" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">

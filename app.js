@@ -13,6 +13,27 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v36-remove-accent-check',
+        title: 'Chip Warna Lebih Bersih',
+        message: 'Ikon centang pada pilihan warna aksen dihapus agar tampilan Pengaturan lebih minimalis dan rapi.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
+        id: 'update-v35-accent-chips-row',
+        title: 'Perapihan Chip Warna Aksen',
+        message: 'Pilihan warna aksen di Pengaturan kini sejajar satu baris agar lebih ringkas dan rapi di layar ponsel.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
+        id: 'update-v34-settings-theme-ui',
+        title: 'Tampilan Tema Lebih Rapi',
+        message: 'Pengaturan Mode Terang/Gelap dan Warna Aksen kini hadir dengan segmented control dan chip berwarna yang ringkas.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v33-daily-auto-update',
         title: 'Pembaruan Otomatis Harian',
         message: 'Aplikasi kini mengecek dan memuat pembaruan secara otomatis sekali sehari tanpa perlu refresh manual.',
@@ -1075,7 +1096,13 @@
       document.documentElement.setAttribute('data-color-theme', activeColorTheme);
       document.documentElement.classList.add('theme-ready');
       const isDark = state.theme === 'dark';
-      document.getElementById('settingsThemeToggle').checked = isDark;
+      document.querySelectorAll('[data-theme-mode]').forEach(button => {
+        const active = button.dataset.themeMode === state.theme;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      const settingsThemeStatus = document.getElementById('settingsThemeStatus');
+      if (settingsThemeStatus) settingsThemeStatus.textContent = isDark ? 'Gelap aktif' : 'Terang aktif';
       document.getElementById('sidebarThemeLabel').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
       const iconName = isDark ? 'sun' : 'moon';
       ['sidebarThemeIcon', 'mobileThemeIcon', 'settingsThemeIcon'].forEach(id => {
@@ -2710,8 +2737,8 @@
     async function setThemeWithTransition(nextTheme, event) {
       const root = document.documentElement;
       const eventTarget = event?.target instanceof Element ? event.target : null;
-      const themeButton = eventTarget?.closest('#mobileThemeBtn, #sidebarThemeBtn');
-      const themeSwitch = eventTarget?.closest('#settingsThemeToggle, #setupDarkModeToggle')?.closest('.switch');
+      const themeButton = eventTarget?.closest('#mobileThemeBtn, #sidebarThemeBtn, [data-theme-mode]');
+      const themeSwitch = eventTarget?.closest('#setupDarkModeToggle')?.closest('.switch');
       const originElement = themeButton || themeSwitch || (event?.currentTarget instanceof Element ? event.currentTarget : null);
       const bounds = originElement?.getBoundingClientRect();
       const x = bounds && bounds.width && bounds.height ? bounds.left + bounds.width / 2 : window.innerWidth / 2;
@@ -2725,7 +2752,7 @@
 
       window.clearTimeout(themeIconCleanupTimer);
       document.querySelectorAll('.theme-icon-rotating').forEach(element => element.classList.remove('theme-icon-rotating'));
-      const settingsCard = eventTarget?.closest('#settingsThemeToggle')?.closest('.settings-quick-card');
+      const settingsCard = eventTarget?.closest('[data-theme-mode]')?.closest('.settings-theme-mode');
       const updateTheme = () => {
         state.theme = nextTheme;
         renderAll();
@@ -2931,10 +2958,14 @@
       });
     });
 
-    document.getElementById('settingsThemeToggle').onchange = async (e) => {
-      triggerHaptic(10);
-      await setThemeWithTransition(e.target.checked ? 'dark' : 'light', e);
-    };
+    document.querySelectorAll('[data-theme-mode]').forEach(button => {
+      button.addEventListener('click', async (e) => {
+        const nextTheme = e.currentTarget.dataset.themeMode;
+        if (nextTheme === state.theme) return;
+        triggerHaptic(10);
+        await setThemeWithTransition(nextTheme, e);
+      });
+    });
     document.getElementById('autoLockToggle').onchange = async (e) => {
       if (!state.settings.pinEnabled || !state.settings.pinHash) {
         e.target.checked = false;
