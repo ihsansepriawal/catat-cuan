@@ -1,9 +1,9 @@
-const CACHE_NAME = 'catat-cuan-v51';
+const CACHE_NAME = 'catat-cuan-v52';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=49',
-  './app.js?v=51',
+  './styles.css?v=50',
+  './app.js?v=52',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

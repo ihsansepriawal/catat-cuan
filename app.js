@@ -13,6 +13,13 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v33-daily-auto-update',
+        title: 'Pembaruan Otomatis Harian',
+        message: 'Aplikasi kini mengecek dan memuat pembaruan secara otomatis sekali sehari tanpa perlu refresh manual.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v32-page-anim',
         title: 'Animasi Elemen Halaman',
         message: 'Kartu, daftar transaksi, tombol, dan modal kini dilengkapi animasi halus agar aplikasi terasa lebih hidup.',
@@ -207,6 +214,9 @@
     let suppressNotifCardClickUntil = 0;
     let lastDismissedNotif = null;
     let updateAvailableToast = null;
+    let isReloadingForUpdate = false;
+    let pendingUpdateReload = false;
+    let updateReloadToastShown = false;
     let biometricPlatformAvailable = false;
     let barChartInst = null;
     let donutChartInst = null;
@@ -2007,6 +2017,7 @@
         renderPinSetupStep();
         updatePinSetupDisplay();
       }
+      requestSafeUpdateReload();
     }
 
     function randomPinSalt() {
@@ -3557,26 +3568,47 @@
       syncInstallButtonVisibility();
     };
 
+    function getLocalDateKey(date = new Date()) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    async function checkDailyAppUpdate(reg) {
+      if (!navigator.onLine || !reg || typeof reg.update !== 'function') return;
+      const today = getLocalDateKey();
+      try {
+        if (localStorage.getItem('lastSwCheckDate') === today) return;
+        localStorage.setItem('lastSwCheckDate', today);
+      } catch (err) {
+        return;
+      }
+      try { await reg.update(); } catch (err) {}
+    }
+
+    function requestSafeUpdateReload() {
+      if (!pendingUpdateReload || isReloadingForUpdate) return;
+      const modalOpen = !!document.querySelector('.modal-backdrop.open');
+      const activeElement = document.activeElement;
+      const editingInput = activeElement instanceof Element && activeElement.matches('input, textarea');
+      if (modalOpen || editingInput) {
+        if (!updateReloadToastShown) {
+          showToast('Pembaruan siap — memuat ulang saat selesai...', 'info');
+          updateReloadToastShown = true;
+        }
+        return;
+      }
+      isReloadingForUpdate = true;
+      window.location.reload();
+    }
+
     async function registerServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       try {
         const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-        const watchInstallingWorker = worker => {
-          if (!worker) return;
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) showServiceWorkerUpdateToast();
-          });
-        };
-        registration.addEventListener('updatefound', () => watchInstallingWorker(registration.installing));
-        watchInstallingWorker(registration.installing);
-        if (navigator.onLine && typeof registration.update === 'function') {
-          try { await registration.update(); } catch (err) {}
-        }
+        await checkDailyAppUpdate(registration);
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && navigator.onLine && typeof registration.update === 'function') {
-            registration.update().catch(() => {});
-          }
+          if (document.visibilityState === 'visible') checkDailyAppUpdate(registration);
         });
+        window.addEventListener('focus', () => checkDailyAppUpdate(registration));
       } catch (err) {
         console.error('Gagal mendaftarkan Service Worker:', err);
       }
@@ -3589,8 +3621,10 @@
           hadControllerAtLoad = true;
           return;
         }
-        showServiceWorkerUpdateToast();
+        pendingUpdateReload = true;
+        requestSafeUpdateReload();
       });
+      document.addEventListener('focusout', requestSafeUpdateReload);
     }
 
     /* =========================================================================
