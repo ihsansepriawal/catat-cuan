@@ -11,75 +11,27 @@
     const PIN_LENGTH = 6;
     const APP_VERSION = '2026.12.30-1';
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
+    // Simpan maksimal 3 pembaruan terbaru dengan tanggal asli (DD MMM YYYY).
     const APP_UPDATES = [
       {
         id: 'update-v40-fix-tx-time',
         title: 'Perbaikan Jam Transaksi',
         message: 'Transaksi dan transfer hari ini kini menampilkan jam pencatatan (HH:mm) secara akurat, tidak lagi tertulis "Baru saja" terus-menerus.',
-        time: 'Terbaru',
+        time: '30 Des 2026',
         type: 'info'
       },
       {
         id: 'update-v39-quick-action-tagihan',
         title: 'Aksi Cepat Tagihan Diperbarui',
         message: 'Tombol aksi cepat Tagihan kini langsung memilih kategori Tagihan secara otomatis saat membuka form pengeluaran.',
-        time: 'Terbaru',
+        time: '30 Des 2026',
         type: 'info'
       },
       {
         id: 'update-v38-fix-edit-transfer-buttons',
         title: 'Perbaikan Tombol Edit Transfer',
         message: 'Tampilan tombol Simpan, Hapus, dan Batal pada modal Edit Transfer kini lebih rapi dan tidak bertabrakan di layar ponsel.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v37-edit-transfer',
-        title: 'Transfer Bisa Diedit',
-        message: 'Transaksi transfer kini dapat diketuk untuk mengedit nominal, dompet asal/tujuan, tanggal, atau catatan dengan penyesuaian saldo otomatis.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v36-remove-accent-check',
-        title: 'Chip Warna Lebih Bersih',
-        message: 'Ikon centang pada pilihan warna aksen dihapus agar tampilan Pengaturan lebih minimalis dan rapi.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v35-accent-chips-row',
-        title: 'Perapihan Chip Warna Aksen',
-        message: 'Pilihan warna aksen di Pengaturan kini sejajar satu baris agar lebih ringkas dan rapi di layar ponsel.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v34-settings-theme-ui',
-        title: 'Tampilan Tema Lebih Rapi',
-        message: 'Pengaturan Mode Terang/Gelap dan Warna Aksen kini hadir dengan segmented control dan chip berwarna yang ringkas.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v33-daily-auto-update',
-        title: 'Pembaruan Otomatis Harian',
-        message: 'Aplikasi kini mengecek dan memuat pembaruan secara otomatis sekali sehari tanpa perlu refresh manual.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v32-page-anim',
-        title: 'Animasi Elemen Halaman',
-        message: 'Kartu, daftar transaksi, tombol, dan modal kini dilengkapi animasi halus agar aplikasi terasa lebih hidup.',
-        time: 'Terbaru',
-        type: 'info'
-      },
-      {
-        id: 'update-v31-titlecase-submit',
-        title: 'Pembaruan Catat Cuan',
-        message: 'Judul transaksi kini otomatis berformat huruf besar di awal kata saat disimpan, serta penyempurnaan tampilan & performa.',
-        time: 'Terbaru',
+        time: '30 Des 2026',
         type: 'info'
       }
     ];
@@ -972,7 +924,7 @@
         return `<div class="notif-swipe-item" data-notif-swipe-id="${safeId}">
           <button type="button" class="notif-swipe-action" data-notif-delete="${safeId}" aria-label="Hapus notifikasi ${escapeHtml(item.title)}"><i data-lucide="trash-2" aria-hidden="true"></i><span>Hapus</span></button>
           <button type="button" class="notif-item-card notif-${escapeHtml(item.type)}${read ? ' is-read' : ' is-unread'}" data-notif-id="${safeId}" data-notif-tab="${escapeHtml(item.targetTab)}">
-            <span class="notif-item-indicator" aria-hidden="true"></span><span class="notif-item-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.body)}</span></span>
+            <span class="notif-item-indicator" aria-hidden="true"></span><span class="notif-item-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.body)}</span>${item.time ? `<small style="color:var(--text-muted);font-size:11px;">${escapeHtml(item.time)}</small>` : ''}</span>
           </button>
         </div>`;
       }).join('') : '<div class="notif-empty">Belum ada notifikasi.</div>';
