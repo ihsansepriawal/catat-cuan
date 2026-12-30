@@ -1341,7 +1341,9 @@
               <div class="wallet-group-items">
                 ${groupWallets.map(w => {
                   const balance = getWalletBalance(w.id);
-                  const accountDigits = String(w.account || '').replace(/\D/g, '');
+                  const account = String(w.account || '').trim();
+                  const accountDigits = account.replace(/\D/g, '');
+                  const hasCopyableAccount = account.length > 0 && accountDigits.length > 0;
                   const maskedAccount = accountDigits.length >= 4
                     ? `•••• ${accountDigits.slice(-4)}`
                     : (w.type || 'Dompet');
@@ -1351,7 +1353,10 @@
                       <div class="wallet-icon"><i data-lucide="${group.icon}" aria-hidden="true"></i></div>
                       <div class="wallet-row-main">
                         <div class="wallet-name">${escapeHtml(w.name)}</div>
-                        <div class="wallet-sub">${escapeHtml(maskedAccount)}</div>
+                        <div class="wallet-account-line">
+                          <div class="wallet-sub">${escapeHtml(maskedAccount)}</div>
+                          ${hasCopyableAccount ? `<button type="button" class="wallet-copy-btn" data-copy-account="${escapeHtml(account)}" aria-label="Salin nomor rekening atau akun ${escapeHtml(w.name)}" title="Salin nomor rekening atau akun"><i data-lucide="copy" aria-hidden="true"></i></button>` : ''}
+                        </div>
                         <div class="wallet-bal tabular${balance < 0 && !state.hideBalance ? ' negative' : ''}">${escapeHtml(amount)}</div>
                       </div>
                       <div class="wallet-btns">
@@ -1373,6 +1378,49 @@
       if (pendingTabEntrance === 'wallets') staggerEntrance(walletsListEl.querySelectorAll('.wallet-row'));
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: walletsListEl });
       fitAllCurrencyTexts();
+    }
+
+    const walletCopyResetTimers = new WeakMap();
+
+    async function copyWalletAccount(button) {
+      const account = button.getAttribute('data-copy-account') || '';
+      if (!account) return;
+
+      try {
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Clipboard API unavailable');
+          await navigator.clipboard.writeText(account);
+        } catch {
+          const textarea = document.createElement('textarea');
+          textarea.value = account;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          textarea.style.pointerEvents = 'none';
+          document.body.appendChild(textarea);
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          const copied = document.execCommand('copy');
+          textarea.remove();
+          if (!copied) throw new Error('Clipboard copy failed');
+        }
+
+        const previousTimer = walletCopyResetTimers.get(button);
+        if (previousTimer) clearTimeout(previousTimer);
+        button.classList.add('is-copied');
+        button.innerHTML = '<i data-lucide="check" aria-hidden="true"></i>';
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: button });
+        walletCopyResetTimers.set(button, setTimeout(() => {
+          if (!button.isConnected) return;
+          button.classList.remove('is-copied');
+          button.innerHTML = '<i data-lucide="copy" aria-hidden="true"></i>';
+          if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: button });
+          walletCopyResetTimers.delete(button);
+        }, 1500));
+        showToast('Nomor rekening disalin');
+      } catch {
+        showToast('Gagal menyalin nomor rekening', 'warning');
+      }
     }
 
     function animateBalanceCount(element, target) {
@@ -2597,6 +2645,13 @@
     /* =========================================================================
        7. EVENT LISTENERS
     ========================================================================= */
+    document.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('.wallet-copy-btn');
+      if (!copyBtn) return;
+      e.stopPropagation();
+      copyWalletAccount(copyBtn);
+    }, true);
+
     document.addEventListener('click', async (e) => {
       const setupThemeBtn = e.target.closest('[data-setup-color-theme]');
       if (setupThemeBtn) {

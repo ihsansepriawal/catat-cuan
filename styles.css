@@ -1419,6 +1419,28 @@
       white-space: nowrap;
     }
     .wallet-sub { font-size: 11px; color: var(--text-muted); }
+    .wallet-account-line { display: flex; align-items: center; gap: 6px; min-width: 0; height: 16px; }
+    .wallet-copy-btn {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: -6px 0;
+      padding: 7px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 120ms ease, transform 100ms ease;
+    }
+    .wallet-copy-btn svg { width: 14px; height: 14px; }
+    .wallet-copy-btn:hover { color: var(--accent); }
+    .wallet-copy-btn:active { transform: scale(0.92); }
+    .wallet-copy-btn.is-copied { color: var(--success); }
+    .wallet-copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .wallet-bal { margin-top: 2px; font-size: 14px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .wallet-bal.negative { color: var(--danger-text); }
     .wallet-btns { display: flex; flex: 0 0 auto; gap: 2px; }
