@@ -391,6 +391,11 @@
           <h2 class="settings-section-label">Keamanan</h2>
           <div class="settings-group-card">
             <div class="settings-security-row">
+              <i data-lucide="lock" aria-hidden="true"></i>
+              <div class="settings-row-copy"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
+              <label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label>
+            </div>
+            <div class="settings-security-row">
               <i data-lucide="fingerprint" aria-hidden="true"></i>
               <div class="settings-row-copy"><strong>Biometrik</strong><span id="biometricStatus">Nonaktif</span></div>
               <label class="switch" aria-label="Toggle biometrik"><input type="checkbox" id="biometricToggle" /><span class="slider"></span></label>
@@ -399,11 +404,6 @@
               <i data-lucide="timer" aria-hidden="true"></i>
               <div class="settings-row-copy"><strong>Kunci Otomatis</strong><span id="autoLockStatus">Butuh PIN</span></div>
               <label class="switch" aria-label="Toggle kunci otomatis"><input type="checkbox" id="autoLockToggle" /><span class="slider"></span></label>
-            </div>
-            <div class="settings-security-row">
-              <i data-lucide="lock" aria-hidden="true"></i>
-              <div class="settings-row-copy"><strong>Kunci PIN</strong><span id="settingsPinStatus">Nonaktif</span></div>
-              <label class="switch" aria-label="Toggle kunci PIN"><input type="checkbox" id="settingsPinToggle" /><span class="slider"></span></label>
             </div>
             <div class="settings-security-action-row" id="recoveryCodeSettingsRow" hidden>
               <i data-lucide="key-round" aria-hidden="true"></i>
