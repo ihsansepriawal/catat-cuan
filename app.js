@@ -14,26 +14,26 @@
     // Simpan maksimal 3 pembaruan terbaru dengan tanggal asli (DD MMM YYYY).
     const APP_UPDATES = [
       {
-        id: 'update-v40-fix-tx-time',
-        title: 'Perbaikan Jam Transaksi',
-        message: 'Transaksi dan transfer hari ini kini menampilkan jam pencatatan (HH:mm) secara akurat, tidak lagi tertulis "Baru saja" terus-menerus.',
+        id: 'update-v43-audit-stage3',
+        title: 'Stabilitas Aset Eksternal',
+        message: 'Versi library ikon dan grafik kini dikunci agar tampilan dan grafik tetap stabil tanpa terpengaruh pembaruan otomatis pihak ketiga.',
         time: '30 Des 2026',
         type: 'info'
       },
       {
-        id: 'update-v39-quick-action-tagihan',
-        title: 'Aksi Cepat Tagihan Diperbarui',
-        message: 'Tombol aksi cepat Tagihan kini langsung memilih kategori Tagihan secara otomatis saat membuka form pengeluaran.',
+        id: 'update-v42-audit-stage2',
+        title: 'Optimasi Performa & Aksesibilitas',
+        message: 'Perpindahan menu kini lebih ringan tanpa penulisan ulang data berlebih, serta peningkatan aksesibilitas pada grafik dan dialog.',
         time: '30 Des 2026',
         type: 'info'
       },
       {
-        id: 'update-v38-fix-edit-transfer-buttons',
-        title: 'Perbaikan Tombol Edit Transfer',
-        message: 'Tampilan tombol Simpan, Hapus, dan Batal pada modal Edit Transfer kini lebih rapi dan tidak bertabrakan di layar ponsel.',
+        id: 'update-v41-audit-stage1',
+        title: 'Peningkatan Keamanan Data',
+        message: 'Validasi impor cadangan JSON diperketat serta perlindungan anti-simpan ganda dan pemulihan otomatis saat penyimpanan gagal.',
         time: '30 Des 2026',
         type: 'info'
-      }
+      },
     ];
     const SEEN_APP_VERSION_KEY = 'cc_seen_app_version';
     const DISMISSED_UPDATE_NOTIFICATIONS_KEY = 'cc_dismissed_notifications';
@@ -112,6 +112,43 @@
       CATEGORIES.income = nextState.settings.categories.income;
       CATEGORIES.expense = nextState.settings.categories.expense;
       return nextState;
+    }
+
+    function validateImportedBackup(parsed) {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+        || !Array.isArray(parsed.wallets) || !Array.isArray(parsed.transactions)) {
+        return { valid: false, message: 'Struktur backup tidak valid.' };
+      }
+
+      const wallets = [];
+      for (const wallet of parsed.wallets) {
+        if (!wallet || typeof wallet !== 'object' || Array.isArray(wallet)
+          || typeof wallet.id !== 'string' || !wallet.id.trim()
+          || typeof wallet.name !== 'string' || !wallet.name.trim()) {
+          return { valid: false, message: 'Backup ditolak: data dompet tidak valid.' };
+        }
+        const initialBalance = wallet.initialBalance ?? wallet.balance;
+        if (typeof initialBalance !== 'number' || !Number.isFinite(initialBalance)) {
+          return { valid: false, message: `Backup ditolak: saldo dompet ${wallet.name} tidak valid.` };
+        }
+        wallets.push({ ...wallet, initialBalance });
+      }
+
+      const validTypes = new Set(['income', 'expense', 'transfer']);
+      for (const transaction of parsed.transactions) {
+        const date = typeof transaction?.date === 'string' ? transaction.date : '';
+        const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+        const validDate = parsedDate && Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+        if (!transaction || typeof transaction !== 'object' || Array.isArray(transaction)
+          || typeof transaction.id !== 'string' || !transaction.id.trim()
+          || !validTypes.has(transaction.type)
+          || typeof transaction.amount !== 'number' || !Number.isFinite(transaction.amount) || transaction.amount < 0
+          || !validDate) {
+          return { valid: false, message: 'Backup ditolak: data transaksi tidak valid (ID, tipe, nominal, atau tanggal).' };
+        }
+      }
+
+      return { valid: true, wallets, transactions: parsed.transactions };
     }
 
     const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -200,6 +237,7 @@
     let donutType = 'expense';
     let txModalType = 'expense';
     let editingTransferId = null;
+    let isSubmitting = false;
     let historyType = 'all';
     let pinFlow = 'setup';
     let pendingRecoveryCode = '';
@@ -215,7 +253,6 @@
     let openNotifSwipeId = null;
     let suppressNotifCardClickUntil = 0;
     let lastDismissedNotif = null;
-    let updateAvailableToast = null;
     let isReloadingForUpdate = false;
     let pendingUpdateReload = false;
     let updateReloadToastShown = false;
@@ -327,17 +364,21 @@
     async function saveState() {
       try {
         await persistStateToDatabase(state);
-        saveUIPreferences();
-        if (state.userName) localStorage.setItem(PROFILE_NAME_KEY, state.userName);
-        else localStorage.removeItem(PROFILE_NAME_KEY);
-        if (state.setupCompleted) localStorage.setItem(SETUP_COMPLETED_KEY, 'true');
-        else localStorage.removeItem(SETUP_COMPLETED_KEY);
-        return true;
       } catch (err) {
         console.error('Gagal menyimpan data ke IndexedDB:', err);
         showToast('Gagal menyimpan data lokal');
         return false;
       }
+      try {
+        saveUIPreferences();
+        if (state.userName) localStorage.setItem(PROFILE_NAME_KEY, state.userName);
+        else localStorage.removeItem(PROFILE_NAME_KEY);
+        if (state.setupCompleted) localStorage.setItem(SETUP_COMPLETED_KEY, 'true');
+        else localStorage.removeItem(SETUP_COMPLETED_KEY);
+      } catch (err) {
+        console.warn('Data IndexedDB tersimpan, tetapi metadata localStorage gagal diperbarui:', err);
+      }
+      return true;
     }
 
     async function initializeState() {
@@ -975,38 +1016,6 @@
       setTimeout(() => el.remove(), 2600);
     }
 
-    function showServiceWorkerUpdateToast() {
-      if (updateAvailableToast?.isConnected) return;
-      const wrap = document.getElementById('toastWrap');
-      if (!wrap) return;
-      const toast = document.createElement('div');
-      toast.className = 'toast';
-      toast.setAttribute('role', 'status');
-      const icon = document.createElement('i');
-      icon.setAttribute('data-lucide', 'refresh-cw');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.style.cssText = 'width:16px;height:16px;color:var(--accent);flex-shrink:0;';
-      const message = document.createElement('span');
-      message.textContent = 'Versi baru tersedia — ketuk untuk muat ulang';
-      const reloadButton = document.createElement('button');
-      reloadButton.type = 'button';
-      reloadButton.className = 'toast-action-btn';
-      reloadButton.textContent = 'Muat ulang';
-      reloadButton.addEventListener('click', () => window.location.reload());
-      toast.append(icon, message, reloadButton);
-      wrap.appendChild(toast);
-      updateAvailableToast = toast;
-      if (window.lucide) lucide.createIcons({ root: toast });
-      setTimeout(() => {
-        if (!toast.isConnected) return;
-        toast.classList.add('is-leaving');
-        setTimeout(() => {
-          toast.remove();
-          if (updateAvailableToast === toast) updateAvailableToast = null;
-        }, 180);
-      }, 10000);
-    }
-
     function showUndoToast(id) {
       const wrap = document.getElementById('toastWrap');
       if (!wrap) return;
@@ -1133,7 +1142,6 @@
 
     async function switchTab(tab) {
       state.activeTab = tab;
-      await saveState();
       balanceCountUpGeneration++;
       pendingTabEntrance = lastRenderedTab === tab ? null : tab;
       lastRenderedTab = tab;
@@ -1145,7 +1153,11 @@
       updateBottomNavIndicator(tab);
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
-      renderAll();
+      if (tab === 'settings') renderSettings();
+      else if (tab === 'home') renderHome();
+      else if (tab === 'wallets') renderWallets();
+      else if (tab === 'stats') renderStats();
+      else if (tab === 'history') renderHistory();
       fitAllCurrencyTexts();
       pendingTabEntrance = null;
     }
@@ -1496,12 +1508,13 @@
       }
       if (pendingTabEntrance === 'stats') staggerEntrance(topEl.querySelectorAll('.cat-bar-item'));
 
-      if (window.Chart) renderCharts(monthlyTotals, activeTxs, selectedMonth);
+      if (window.Chart && state.activeTab === 'stats') renderCharts(monthlyTotals, activeTxs, selectedMonth);
       if (window.lucide) lucide.createIcons();
       fitAllCurrencyTexts();
     }
 
     function renderCharts(monthlyTotals, activeTxs, selectedMonth) {
+      if (state.activeTab !== 'stats') return;
       const css = getComputedStyle(document.documentElement);
       const barIncomeActive = css.getPropertyValue('--accent').trim();
       const barExpenseActive = css.getPropertyValue('--chart-expense-active').trim();
@@ -1847,7 +1860,7 @@
           : (biometricActive ? 'Aktif' : 'Nonaktif'));
     }
 
-    function renderAll() {
+    function renderSettings() {
       balanceCountUpGeneration++;
       document.getElementById('settingsUserName').value = state.userName || '';
       const autoLockToggle = document.getElementById('autoLockToggle');
@@ -1865,6 +1878,11 @@
       document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
         button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
       });
+    }
+
+    function renderAll() {
+      balanceCountUpGeneration++;
+      renderSettings();
       applyTheme();
       renderHome();
       renderWallets();
@@ -2621,7 +2639,11 @@
       const donutBtn = e.target.closest('[data-donut-type]');
       if (donutBtn) {
         donutType = donutBtn.dataset.donutType;
-        document.querySelectorAll('[data-donut-type]').forEach(b => b.classList.toggle('active', b.dataset.donutType === donutType));
+        document.querySelectorAll('[data-donut-type]').forEach(b => {
+          const active = b.dataset.donutType === donutType;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
         renderStats();
         return;
       }
@@ -3335,44 +3357,68 @@
     // Forms: Transaction
     document.getElementById('txForm').onsubmit = async (e) => {
       e.preventDefault();
-      const amount = parseCurrencyInput(document.getElementById('txAmount').value);
-      const title = toTitleCase(document.getElementById('txTitle').value);
-      let valid = true;
-      document.getElementById('txAmountErr').classList.toggle('show', !(amount > 0));
-      if (!(amount > 0)) valid = false;
-      document.getElementById('txTitleErr').classList.toggle('show', !title);
-      if (!title) valid = false;
-      if (!valid) return;
+      if (isSubmitting) return;
+      isSubmitting = true;
+      const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      let previousState = null;
+      let savedSuccessfully = false;
+      try {
+        const amount = parseCurrencyInput(document.getElementById('txAmount').value);
+        const title = toTitleCase(document.getElementById('txTitle').value);
+        let valid = true;
+        document.getElementById('txAmountErr').classList.toggle('show', !(amount > 0));
+        if (!(amount > 0)) valid = false;
+        document.getElementById('txTitleErr').classList.toggle('show', !title);
+        if (!title) valid = false;
+        if (!valid) return;
 
-      const id = document.getElementById('txId').value;
-      const now = new Date();
-      const existingTx = id ? state.transactions.find(tx => tx.id === id) : null;
-      const existingTime = existingTx ? getTransactionTime(existingTx) : '—';
-      const time = existingTime === '—' ? formatClockTime(now) : existingTime;
-      const payload = {
-        id: id || 'tx-' + Date.now(),
-        type: txModalType,
-        title,
-        amount,
-        category: document.getElementById('txCategory').value,
-        walletId: document.getElementById('txWallet').value,
-        date: document.getElementById('txDate').value || getTodayStr(),
-        time,
-        note: document.getElementById('txNote').value.trim()
-      };
+        const id = document.getElementById('txId').value;
+        const now = new Date();
+        const existingTx = id ? state.transactions.find(tx => tx.id === id) : null;
+        const existingTime = existingTx ? getTransactionTime(existingTx) : '—';
+        const time = existingTime === '—' ? formatClockTime(now) : existingTime;
+        const payload = {
+          id: id || 'tx-' + Date.now(),
+          type: txModalType,
+          title,
+          amount,
+          category: document.getElementById('txCategory').value,
+          walletId: document.getElementById('txWallet').value,
+          date: document.getElementById('txDate').value || getTodayStr(),
+          time,
+          note: document.getElementById('txNote').value.trim()
+        };
 
-      if (id) {
-        const idx = state.transactions.findIndex(t => t.id === id);
-        if (idx >= 0) state.transactions[idx] = { ...state.transactions[idx], ...payload };
-        showToast('Transaksi berhasil diperbarui');
-      } else {
-        state.transactions.unshift(payload);
-        showToast('Transaksi berhasil dicatat');
+        previousState = JSON.parse(JSON.stringify(state));
+        if (id) {
+          const idx = state.transactions.findIndex(t => t.id === id);
+          if (idx >= 0) state.transactions[idx] = { ...state.transactions[idx], ...payload };
+        } else {
+          state.transactions.unshift(payload);
+        }
+        const saved = await saveState();
+        if (!saved) {
+          state = previousState;
+          renderAll();
+          return;
+        }
+        savedSuccessfully = true;
+        triggerHaptic(10);
+        closeModal('txModal');
+        renderAll();
+        showToast(id ? 'Transaksi berhasil diperbarui' : 'Transaksi berhasil dicatat');
+      } catch (err) {
+        if (previousState && !savedSuccessfully) {
+          state = previousState;
+          renderAll();
+        }
+        console.error('Gagal menyimpan transaksi:', err);
+        showToast('Transaksi gagal disimpan. Data sebelumnya dipulihkan.', 'warning');
+      } finally {
+        isSubmitting = false;
+        if (submitButton) submitButton.disabled = false;
       }
-      const saved = await saveState();
-      if (saved) triggerHaptic(10);
-      closeModal('txModal');
-      renderAll();
     };
 
     document.getElementById('txDeleteBtn').onclick = async () => {
@@ -3387,49 +3433,74 @@
     // Forms: Transfer
     document.getElementById('transferForm').onsubmit = async (e) => {
       e.preventDefault();
-      const fromId = document.getElementById('trFrom').value;
-      const toId = document.getElementById('trTo').value;
-      const amount = parseCurrencyInput(document.getElementById('trAmount').value);
-      const transferId = editingTransferId || document.getElementById('trId').value;
-      const existingTransfer = transferId ? state.transactions.find(tx => tx.id === transferId && tx.type === 'transfer') : null;
-      const oldTransferAmount = Number(existingTransfer?.amount) || 0;
-      const fromBal = getWalletBalance(fromId)
-        + (existingTransfer?.walletId === fromId ? oldTransferAmount : 0)
-        - (existingTransfer?.toWalletId === fromId ? oldTransferAmount : 0);
-      let valid = true;
+      if (isSubmitting) return;
+      isSubmitting = true;
+      const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      let previousState = null;
+      let savedSuccessfully = false;
+      try {
+        const fromId = document.getElementById('trFrom').value;
+        const toId = document.getElementById('trTo').value;
+        const amount = parseCurrencyInput(document.getElementById('trAmount').value);
+        const transferId = editingTransferId || document.getElementById('trId').value;
+        const existingTransfer = transferId ? state.transactions.find(tx => tx.id === transferId && tx.type === 'transfer') : null;
+        const oldTransferAmount = Number(existingTransfer?.amount) || 0;
+        const fromBal = getWalletBalance(fromId)
+          + (existingTransfer?.walletId === fromId ? oldTransferAmount : 0)
+          - (existingTransfer?.toWalletId === fromId ? oldTransferAmount : 0);
+        let valid = true;
 
-      document.getElementById('trWalletErr').classList.toggle('show', fromId === toId);
-      if (fromId === toId) valid = false;
-      const badAmount = !(amount > 0) || amount > fromBal;
-      document.getElementById('trAmountErr').classList.toggle('show', badAmount);
-      if (badAmount) valid = false;
-      if (!valid) return;
+        document.getElementById('trWalletErr').classList.toggle('show', fromId === toId);
+        if (fromId === toId) valid = false;
+        const badAmount = !(amount > 0) || amount > fromBal;
+        document.getElementById('trAmountErr').classList.toggle('show', badAmount);
+        if (badAmount) valid = false;
+        if (!valid) return;
 
-      const now = new Date();
-      const existingTime = existingTransfer ? getTransactionTime(existingTransfer) : '—';
-      const payload = {
-        id: transferId || 'tx-' + Date.now(),
-        type: 'transfer',
-        title: `Transfer ke ${getWalletName(toId)}`,
-        amount,
-        category: 'Top Up e-Wallet',
-        walletId: fromId,
-        toWalletId: toId,
-        date: document.getElementById('trDate').value || getTodayStr(),
-        time: existingTime === '—' ? formatClockTime(now) : existingTime,
-        note: document.getElementById('trNote').value.trim()
-      };
-      if (existingTransfer) {
-        const index = state.transactions.findIndex(tx => tx.id === transferId);
-        state.transactions[index] = { ...existingTransfer, ...payload };
-      } else {
-        state.transactions.unshift(payload);
+        const now = new Date();
+        const existingTime = existingTransfer ? getTransactionTime(existingTransfer) : '—';
+        const payload = {
+          id: transferId || 'tx-' + Date.now(),
+          type: 'transfer',
+          title: `Transfer ke ${getWalletName(toId)}`,
+          amount,
+          category: 'Top Up e-Wallet',
+          walletId: fromId,
+          toWalletId: toId,
+          date: document.getElementById('trDate').value || getTodayStr(),
+          time: existingTime === '—' ? formatClockTime(now) : existingTime,
+          note: document.getElementById('trNote').value.trim()
+        };
+        previousState = JSON.parse(JSON.stringify(state));
+        if (existingTransfer) {
+          const index = state.transactions.findIndex(tx => tx.id === transferId);
+          state.transactions[index] = { ...existingTransfer, ...payload };
+        } else {
+          state.transactions.unshift(payload);
+        }
+        const saved = await saveState();
+        if (!saved) {
+          state = previousState;
+          renderAll();
+          return;
+        }
+        savedSuccessfully = true;
+        triggerHaptic(10);
+        closeModal('transferModal');
+        renderAll();
+        showToast(existingTransfer ? 'Transfer diperbarui' : `Transfer ${displayRp(amount)} berhasil`);
+      } catch (err) {
+        if (previousState && !savedSuccessfully) {
+          state = previousState;
+          renderAll();
+        }
+        console.error('Gagal menyimpan transfer:', err);
+        showToast('Transfer gagal disimpan. Data sebelumnya dipulihkan.', 'warning');
+      } finally {
+        isSubmitting = false;
+        if (submitButton) submitButton.disabled = false;
       }
-      const saved = await saveState();
-      if (saved) triggerHaptic(10);
-      closeModal('transferModal');
-      renderAll();
-      showToast(existingTransfer ? 'Transfer diperbarui' : `Transfer ${displayRp(amount)} berhasil`);
     };
 
     document.getElementById('trDeleteBtn').onclick = async () => {
@@ -3517,24 +3588,28 @@
       reader.onload = async (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (Array.isArray(parsed.wallets) && Array.isArray(parsed.transactions)) {
-            const importingDuringSetup = !document.getElementById('setupOverlay').hidden;
-            state = normalizeStateSettings({
-              ...createSeedState(),
-              ...parsed,
-              userName: parsed.userName || localStorage.getItem(PROFILE_NAME_KEY) || '',
-              setupCompleted: true
-            });
-            const saved = await saveState();
-            if (!saved) return;
-            setSetupVisibility(false);
-            if (importingDuringSetup) await switchTab('home');
-            else renderAll();
-            await openPinLockOverlay();
-            showToast('Backup JSON berhasil diimpor');
-          } else {
-            showToast('Format JSON tidak valid');
+          const validation = validateImportedBackup(parsed);
+          if (!validation.valid) {
+            showToast(validation.message, 'warning');
+            return;
           }
+
+          const importingDuringSetup = !document.getElementById('setupOverlay').hidden;
+          state = normalizeStateSettings({
+            ...createSeedState(),
+            ...parsed,
+            wallets: validation.wallets,
+            transactions: validation.transactions,
+            userName: parsed.userName || localStorage.getItem(PROFILE_NAME_KEY) || '',
+            setupCompleted: true
+          });
+          const saved = await saveState();
+          if (!saved) return;
+          setSetupVisibility(false);
+          if (importingDuringSetup) await switchTab('home');
+          else renderAll();
+          await openPinLockOverlay();
+          showToast('Backup JSON berhasil diimpor');
         } catch (err) {
           showToast('Gagal membaca file JSON');
         }

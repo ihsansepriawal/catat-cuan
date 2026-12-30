@@ -1,16 +1,16 @@
-const CACHE_NAME = 'catat-cuan-v60';
+const CACHE_NAME = 'catat-cuan-v63';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=58',
-  './app.js?v=60',
+  './styles.css?v=61',
+  './app.js?v=63',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
 const CDN_ASSETS = [
-  'https://unpkg.com/lucide@latest',
-  'https://cdn.jsdelivr.net/npm/chart.js',
+  'https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js',
   'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap'
 ];
 const CDN_HOSTS = new Set([
