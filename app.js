@@ -10,6 +10,8 @@
     const DB_VERSION = 1;
     const PIN_LENGTH = 6;
     const PIN_SESSION_UNLOCKED_KEY = 'app_pin_session_unlocked';
+    const LAST_TAB_SESSION_KEY = 'cc_last_tab';
+    const VALID_TABS = new Set(['home', 'wallets', 'stats', 'history', 'settings']);
     const APP_VERSION = '2026.12.30-1';
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     // Simpan maksimal 3 pembaruan terbaru dengan tanggal asli (DD MMM YYYY).
@@ -1148,25 +1150,43 @@
       }
     }
 
+    function getSavedSessionTab() {
+      try {
+        const savedTab = sessionStorage.getItem(LAST_TAB_SESSION_KEY);
+        return VALID_TABS.has(savedTab) ? savedTab : '';
+      } catch (err) {
+        return '';
+      }
+    }
+
+    function saveSessionTab(tab) {
+      if (!VALID_TABS.has(tab)) return;
+      try {
+        sessionStorage.setItem(LAST_TAB_SESSION_KEY, tab);
+      } catch (err) {}
+    }
+
     async function switchTab(tab) {
-      state.activeTab = tab;
+      const targetTab = VALID_TABS.has(tab) ? tab : 'home';
+      state.activeTab = targetTab;
+      saveSessionTab(targetTab);
       balanceCountUpGeneration++;
-      pendingTabEntrance = lastRenderedTab === tab ? null : tab;
-      lastRenderedTab = tab;
+      pendingTabEntrance = lastRenderedTab === targetTab ? null : targetTab;
+      lastRenderedTab = targetTab;
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.getElementById(`screen-${tab}`).classList.add('active');
+      document.getElementById(`screen-${targetTab}`).classList.add('active');
       document.querySelectorAll('[data-nav]').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.nav === tab);
+        btn.classList.toggle('active', btn.dataset.nav === targetTab);
       });
-      updateBottomNavIndicator(tab);
+      updateBottomNavIndicator(targetTab);
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
       applyTheme();
-      if (tab === 'settings') renderSettings();
-      else if (tab === 'home') renderHome();
-      else if (tab === 'wallets') renderWallets();
-      else if (tab === 'stats') renderStats();
-      else if (tab === 'history') renderHistory();
+      if (targetTab === 'settings') renderSettings();
+      else if (targetTab === 'home') renderHome();
+      else if (targetTab === 'wallets') renderWallets();
+      else if (targetTab === 'stats') renderStats();
+      else if (targetTab === 'history') renderHistory();
       refreshLucideIcons();
       fitAllCurrencyTexts();
       pendingTabEntrance = null;
@@ -3862,9 +3882,10 @@
       try {
         biometricPlatformAvailable = await isBiometricSupported();
         await initializeState();
-        await switchTab(state.activeTab || 'home');
+        const initialTab = getSavedSessionTab() || 'home';
+        await switchTab(initialTab);
         await checkAppUpdateNotification();
-        updateBottomNavIndicator(state.activeTab || 'home');
+        updateBottomNavIndicator(initialTab);
         syncThemeColor();
         setSetupVisibility(!state.setupCompleted);
         if (isPinLockEnabled() && !shouldAutoLockApp() && isPinSessionUnlocked()) {
