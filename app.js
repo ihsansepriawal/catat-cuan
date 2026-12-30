@@ -13,6 +13,13 @@
     const APP_CHANGELOG = [{ version: APP_VERSION, title: 'Pembaruan Aplikasi', summary: 'Fitur Recovery Code PIN, drag-to-reorder Dompet Saya, redesign Pengaturan, Aksi Cepat Transport, dan perbaikan UI.' }];
     const APP_UPDATES = [
       {
+        id: 'update-v39-quick-action-tagihan',
+        title: 'Aksi Cepat Tagihan Diperbarui',
+        message: 'Tombol aksi cepat Tagihan kini langsung memilih kategori Tagihan secara otomatis saat membuka form pengeluaran.',
+        time: 'Terbaru',
+        type: 'info'
+      },
+      {
         id: 'update-v38-fix-edit-transfer-buttons',
         title: 'Perbaikan Tombol Edit Transfer',
         message: 'Tampilan tombol Simpan, Hapus, dan Batal pada modal Edit Transfer kini lebih rapi dan tidak bertabrakan di layar ponsel.',
@@ -2959,7 +2966,12 @@
     document.getElementById('homeFilterShortcut').onclick = () => switchTab('history');
     const quickTransferButton = document.getElementById('qaTransfer');
     if (quickTransferButton) quickTransferButton.onclick = () => openTransferModal();
-    document.getElementById('qaBill').onclick = () => openTxModal('expense', null, 'Tagihan Listrik & WiFi');
+    document.getElementById('qaBill').onclick = () => {
+      const billCategory = CATEGORIES.expense.find(category => category.toLowerCase() === 'tagihan')
+        || CATEGORIES.expense.find(category => category.toLowerCase().includes('tagihan'))
+        || CATEGORIES.expense[0];
+      openTxModal('expense', null, billCategory);
+    };
     document.getElementById('qaTransport').onclick = () => {
       const transportCategory = CATEGORIES.expense.find(category => ['transport', 'transportasi'].includes(category.trim().toLowerCase())) || CATEGORIES.expense[0];
       openTxModal('expense', null, transportCategory);
