@@ -2083,6 +2083,9 @@
         updatePinSetupDisplay();
         startPinModalViewportSync();
       }
+      if (id === 'deleteAllDataModal') {
+        resetDeleteAllDataModalFields();
+      }
       syncRecoveryModalAccessibility();
       if ((id === 'forgotPinModal' || id === 'deleteAllDataModal') && !document.getElementById('pinLockOverlay').hidden) {
         document.querySelector(`#${id} .modal-sheet button:not([hidden])`)?.focus();
@@ -2132,6 +2135,9 @@
       }
       if (id === 'pinSetupModal' && pinFlow === 'setup' && !state.settings.pinEnabled) {
         document.getElementById('settingsPinToggle').checked = false;
+      }
+      if (id === 'deleteAllDataModal') {
+        resetDeleteAllDataModalFields();
       }
       syncRecoveryModalAccessibility();
       if (id === 'pinSetupModal') {
@@ -3744,22 +3750,68 @@
       e.target.value = '';
     };
 
+    function resetDeleteAllDataModalFields() {
+      const modal = document.getElementById('deleteAllDataModal');
+      const isForgotPinReset = modal.classList.contains('pin-forgot-confirm');
+      const pinGroup = document.getElementById('deleteAllDataPinGroup');
+      const pinInput = document.getElementById('deleteAllDataPinInput');
+      const confirmInput = document.getElementById('deleteAllDataConfirmInput');
+      const errorEl = document.getElementById('deleteAllDataError');
+      const confirmBtn = document.getElementById('confirmDeleteAllDataBtn');
+      if (pinGroup) pinGroup.hidden = isForgotPinReset || !isPinLockEnabled();
+      if (pinInput) pinInput.value = '';
+      if (confirmInput) confirmInput.value = '';
+      if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.classList.remove('show');
+      }
+      if (confirmBtn) confirmBtn.disabled = true;
+    }
+
+    function syncDeleteAllDataConfirmState() {
+      const confirmInput = document.getElementById('deleteAllDataConfirmInput');
+      const confirmBtn = document.getElementById('confirmDeleteAllDataBtn');
+      const errorEl = document.getElementById('deleteAllDataError');
+      if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.classList.remove('show');
+      }
+      if (!confirmInput || !confirmBtn) return;
+      confirmBtn.disabled = confirmInput.value.trim().toUpperCase() !== 'HAPUS';
+    }
+
+    document.getElementById('deleteAllDataConfirmInput')?.addEventListener('input', syncDeleteAllDataConfirmState);
+    document.getElementById('deleteAllDataPinInput')?.addEventListener('input', () => {
+      const errorEl = document.getElementById('deleteAllDataError');
+      if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.classList.remove('show');
+      }
+    });
+
     document.getElementById('deleteAllDataBtn').onclick = () => openModal('deleteAllDataModal');
     document.getElementById('confirmDeleteAllDataBtn').onclick = async () => {
       const deleteModal = document.getElementById('deleteAllDataModal');
       const isForgotPinReset = deleteModal.classList.contains('pin-forgot-confirm');
-      if (!isForgotPinReset) {
-        if (isPinLockEnabled()) {
-          const pinAttempt = window.prompt('Masukkan PIN saat ini untuk konfirmasi hapus semua data:');
-          if (pinAttempt === null) return;
-          if (!(await verifyPinHash(pinAttempt.trim(), state.settings.pinHash))) {
-            showToast('PIN salah. Penghapusan dibatalkan.', 'warning');
-            return;
-          }
+      const confirmInput = document.getElementById('deleteAllDataConfirmInput');
+      const pinInput = document.getElementById('deleteAllDataPinInput');
+      const errorEl = document.getElementById('deleteAllDataError');
+      if (!confirmInput || confirmInput.value.trim().toUpperCase() !== 'HAPUS') {
+        if (errorEl) {
+          errorEl.textContent = 'Ketik HAPUS untuk mengonfirmasi penghapusan.';
+          errorEl.classList.add('show');
         }
-        const confirmText = window.prompt('Ketik HAPUS untuk menghapus semua data secara permanen:');
-        if (confirmText !== 'HAPUS') {
-          showToast('Penghapusan dibatalkan');
+        return;
+      }
+      if (!isForgotPinReset && isPinLockEnabled()) {
+        const pinAttempt = pinInput ? pinInput.value.trim() : '';
+        if (!pinAttempt || !(await verifyPinHash(pinAttempt, state.settings.pinHash))) {
+          if (errorEl) {
+            errorEl.textContent = 'PIN salah. Penghapusan dibatalkan.';
+            errorEl.classList.add('show');
+          }
+          showToast('PIN salah. Penghapusan dibatalkan.', 'warning');
+          pinInput?.focus();
           return;
         }
       }

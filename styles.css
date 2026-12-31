@@ -554,6 +554,16 @@
       color: var(--danger);
     }
     .btn-danger:hover { opacity: 0.9; }
+    .btn-danger:disabled,
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .delete-confirm-field {
+      margin-top: 12px;
+      margin-bottom: 0;
+    }
 
     .card {
       background: var(--surface);

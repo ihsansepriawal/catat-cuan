@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=78">
+  <link rel="stylesheet" href="styles.css?v=79">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -756,7 +756,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=72" defer></script>
+  <script src="app.js?v=73" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
@@ -801,9 +801,18 @@
         <button class="icon-btn" data-close="deleteAllDataModal" aria-label="Tutup"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
       </div>
       <p style="font-size:14px;color:var(--text-muted);">Semua dompet, transaksi, dan nama pengguna akan dihapus. Setup Awal akan muncul kembali.</p>
+      <div class="form-group delete-confirm-field" id="deleteAllDataPinGroup" hidden>
+        <label class="form-label" for="deleteAllDataPinInput">Masukkan PIN saat ini untuk konfirmasi</label>
+        <input type="password" class="input" id="deleteAllDataPinInput" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digit PIN" />
+      </div>
+      <div class="form-group delete-confirm-field" id="deleteAllDataConfirmGroup">
+        <label class="form-label" for="deleteAllDataConfirmInput">Ketik HAPUS untuk konfirmasi</label>
+        <input type="text" class="input" id="deleteAllDataConfirmInput" autocomplete="off" autocapitalize="characters" placeholder="HAPUS" />
+        <p class="form-error" id="deleteAllDataError" role="alert"></p>
+      </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close="deleteAllDataModal"><i data-lucide="x"></i><span>Batal</span></button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn"><i data-lucide="trash-2"></i><span>Hapus Semua</span></button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteAllDataBtn" disabled><i data-lucide="trash-2"></i><span>Hapus Semua</span></button>
       </div>
     </div>
   </div>
