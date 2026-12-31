@@ -1116,6 +1116,11 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
+      document.querySelectorAll('[data-setup-theme-mode]').forEach(button => {
+        const active = button.dataset.setupThemeMode === state.theme;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
       const settingsThemeStatus = document.getElementById('settingsThemeStatus');
       if (settingsThemeStatus) settingsThemeStatus.textContent = isDark ? 'Gelap aktif' : 'Terang aktif';
       document.getElementById('sidebarThemeLabel').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
@@ -2702,9 +2707,8 @@
     document.addEventListener('click', async (e) => {
       const setupModeBtn = e.target.closest('[data-setup-theme-mode]');
       if (setupModeBtn) {
-        const mode = setupModeBtn.dataset.setupThemeMode;
+        const mode = setupModeBtn.dataset.setupThemeMode === 'dark' ? 'dark' : 'light';
         await setThemeWithTransition(mode, e);
-        document.querySelectorAll('[data-setup-theme-mode]').forEach(button => button.classList.toggle('active', button === setupModeBtn));
         return;
       }
       const setupThemeBtn = e.target.closest('[data-setup-color-theme]');
@@ -2878,9 +2882,8 @@
     async function setThemeWithTransition(nextTheme, event) {
       const root = document.documentElement;
       const eventTarget = event?.target instanceof Element ? event.target : null;
-      const themeButton = eventTarget?.closest('#mobileThemeBtn, #sidebarThemeBtn, [data-theme-mode]');
-      const themeSwitch = eventTarget?.closest('#setupDarkModeToggle')?.closest('.switch');
-      const originElement = themeButton || themeSwitch || (event?.currentTarget instanceof Element ? event.currentTarget : null);
+      const themeButton = eventTarget?.closest('#mobileThemeBtn, #sidebarThemeBtn, [data-theme-mode], [data-setup-theme-mode]');
+      const originElement = themeButton || (event?.currentTarget instanceof Element ? event.currentTarget : null);
       const bounds = originElement?.getBoundingClientRect();
       const x = bounds && bounds.width && bounds.height ? bounds.left + bounds.width / 2 : window.innerWidth / 2;
       const y = bounds && bounds.width && bounds.height ? bounds.top + bounds.height / 2 : window.innerHeight / 2;
