@@ -1958,7 +1958,11 @@
       const recoveryCodeSettingsRow = document.getElementById('recoveryCodeSettingsRow');
       if (recoveryCodeSettingsRow) recoveryCodeSettingsRow.hidden = !(state.settings.pinEnabled && state.settings.pinHash);
       syncBiometricSettingsUI();
-      document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
+      document.querySelectorAll('[data-setup-theme-mode]').forEach(button => {
+        const active = button.dataset.setupThemeMode === state.theme;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
       document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
         button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
       });
