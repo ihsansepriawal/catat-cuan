@@ -2484,8 +2484,10 @@
       height: 100%;
       display: flex;
       flex-direction: column;
+      justify-content: center;
+      justify-content: safe center;
       overflow: hidden;
-      padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+      padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
       border: none;
       border-radius: 0;
       background: var(--bg);
