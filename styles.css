@@ -822,13 +822,13 @@
     }
     #screen-home .hero-action-btn:hover { background: rgba(255, 255, 255, 0.22); }
     #screen-home #homeIncomeBtn {
-      --accent-text: #1E2BA8;
       background: #fff;
       border: 1px solid #fff;
-      color: var(--accent-text, #1d4ed8);
+      color: var(--hero-start, var(--accent));
       font-weight: 700;
     }
-    #screen-home #homeIncomeBtn:hover { background: #F5F7FF; }
+    #screen-home #homeIncomeBtn svg { color: currentColor; }
+    #screen-home #homeIncomeBtn:hover { background: color-mix(in srgb, #fff 92%, var(--accent)); }
     #screen-home .balance-amount {
       font-size: clamp(2.1rem, 8.8vw, 2.75rem);
       font-weight: 800;
