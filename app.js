@@ -441,7 +441,9 @@
         overlay.style.display = 'flex';
         const nameInput = document.getElementById('setupUserName');
         nameInput.value = localStorage.getItem(PROFILE_NAME_KEY) || '';
-        document.getElementById('setupDarkModeToggle').checked = state.theme === 'dark';
+        document.querySelectorAll('[data-setup-theme-mode]').forEach(button => {
+          button.classList.toggle('active', button.dataset.setupThemeMode === state.theme);
+        });
         document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
           button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
         });
@@ -461,7 +463,7 @@
         <div class="setup-wallet-fields">
           <label class="setup-field">
             <span>Nama dompet</span>
-            <input class="input" type="text" data-setup-wallet-name required maxlength="32" placeholder="Contoh: Tunai" value="${escapeHtml(name)}">
+            <input class="input" type="text" data-setup-wallet-name required maxlength="32" placeholder="Tunai" value="${escapeHtml(name)}">
           </label>
           <label class="setup-field">
             <span>Tipe</span>
@@ -474,7 +476,7 @@
         </div>
         <label class="setup-field">
           <span>Saldo awal</span>
-          <input class="input" type="text" inputmode="numeric" autocomplete="off" data-currency-input data-setup-wallet-balance value="${formatCurrencyInput(amount)}">
+          <input class="input" type="text" inputmode="numeric" autocomplete="off" data-currency-input data-setup-wallet-balance placeholder="Rp 0" value="${formatCurrencyInput(amount)}">
         </label>
         ${removable ? '<button type="button" class="setup-remove-wallet" data-remove-setup-wallet aria-label="Hapus dompet"><i data-lucide="trash-2"></i><span>Hapus dompet</span></button>' : ''}
       `;
@@ -2698,6 +2700,13 @@
     }, true);
 
     document.addEventListener('click', async (e) => {
+      const setupModeBtn = e.target.closest('[data-setup-theme-mode]');
+      if (setupModeBtn) {
+        const mode = setupModeBtn.dataset.setupThemeMode;
+        await setThemeWithTransition(mode, e);
+        document.querySelectorAll('[data-setup-theme-mode]').forEach(button => button.classList.toggle('active', button === setupModeBtn));
+        return;
+      }
       const setupThemeBtn = e.target.closest('[data-setup-color-theme]');
       if (setupThemeBtn) {
         state.colorTheme = setupThemeBtn.dataset.setupColorTheme;
@@ -2817,10 +2826,6 @@
         input.setSelectionRange(caret, caret);
       }
     });
-
-    document.getElementById('setupDarkModeToggle').onchange = async (e) => {
-      await setThemeWithTransition(e.target.checked ? 'dark' : 'light', e);
-    };
 
     document.getElementById('setupForm').onsubmit = async (e) => {
       e.preventDefault();

@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=79">
+  <link rel="stylesheet" href="styles.css?v=80">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -534,49 +534,50 @@
   <div class="setup-overlay" id="setupOverlay" aria-labelledby="setupTitle" hidden>
     <section class="setup-card">
       <div class="setup-heading">
-        <div class="setup-mark"><i data-lucide="wallet-cards"></i></div>
-        <div>
-          <p class="setup-eyebrow">Selamat datang</p>
-          <h1 id="setupTitle">Setup Awal</h1>
-          <p class="page-sub">Atur dompet dan tema sebelum mulai mencatat.</p>
-        </div>
+        <img src="icons/icon-192.png" alt="Catat Cuan" class="setup-logo" />
+        <p class="setup-eyebrow">SELAMAT DATANG DI CATAT CUAN</p>
+        <h1 id="setupTitle">Setup Awal</h1>
+        <p class="page-sub">Atur dompet dan tema sebelum mulai mencatat.</p>
       </div>
       <form id="setupForm">
         <label class="setup-field">
           <span>Nama Pengguna</span>
-          <input class="input" id="setupUserName" type="text" maxlength="40" placeholder="Contoh: Rani" required autocomplete="name" />
+          <input class="input" id="setupUserName" type="text" maxlength="40" placeholder="Masukkan nama kamu" required autocomplete="name" />
         </label>
 
         <div class="setup-section-heading">
-          <div>
-            <h2>Dompet awal</h2>
-            <p class="page-sub">Mulai dengan satu dompet, lalu tambah bila perlu.</p>
-          </div>
+          <h2>Dompet Awal</h2>
           <button type="button" class="setup-add-wallet" id="setupAddWalletBtn"><i data-lucide="plus"></i><span>Tambah</span></button>
         </div>
         <div class="setup-wallet-rows" id="setupWalletRows"></div>
 
-        <div class="setup-section-heading setup-theme-heading">
-          <div>
-            <h2>Tampilan</h2>
-            <p class="page-sub">Pilih tema warna dan mode.</p>
+        <div class="setup-appearance-wrap">
+          <h2 class="setup-section-label">Tampilan</h2>
+          <div class="setup-appearance-card">
+            <div class="setup-appearance-mode-row">
+              <span class="setup-appearance-label">Mode Tampilan</span>
+              <div class="setup-mode-segment" role="group" aria-label="Mode tampilan">
+                <button type="button" class="setup-mode-btn" data-setup-theme-mode="light"><i data-lucide="sun"></i><span>Terang</span></button>
+                <button type="button" class="setup-mode-btn" data-setup-theme-mode="dark"><i data-lucide="moon"></i><span>Gelap</span></button>
+              </div>
+            </div>
+            <div class="setup-appearance-divider" aria-hidden="true"></div>
+            <div class="setup-appearance-colors-row">
+              <span class="setup-appearance-sublabel">Warna Aksen</span>
+              <div class="setup-theme-options">
+                <button type="button" class="setup-theme-option" data-setup-color-theme="indigo"><span class="setup-theme-dot indigo"></span><span>Indigo</span></button>
+                <button type="button" class="setup-theme-option" data-setup-color-theme="rose"><span class="setup-theme-dot rose"></span><span>Rose</span></button>
+                <button type="button" class="setup-theme-option" data-setup-color-theme="coral"><span class="setup-theme-dot coral"></span><span>Coral</span></button>
+                <button type="button" class="setup-theme-option" data-setup-color-theme="slate"><span class="setup-theme-dot slate"></span><span>Slate</span></button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="setup-theme-options">
-          <button type="button" class="setup-theme-option" data-setup-color-theme="indigo"><span class="setup-theme-dot indigo"></span>Indigo Classic</button>
-          <button type="button" class="setup-theme-option" data-setup-color-theme="rose"><span class="setup-theme-dot rose"></span>Rose</button>
-          <button type="button" class="setup-theme-option" data-setup-color-theme="coral"><span class="setup-theme-dot coral"></span>Sunset Coral</button>
-          <button type="button" class="setup-theme-option" data-setup-color-theme="slate"><span class="setup-theme-dot slate"></span>Midnight Slate</button>
-        </div>
-        <label class="setup-mode-row">
-          <span><strong>Mode Gelap</strong><small>Pratinjau langsung</small></span>
-          <span class="switch"><input type="checkbox" id="setupDarkModeToggle" /><span class="slider"></span></span>
-        </label>
 
-        <button class="btn btn-primary setup-submit" type="submit"><i data-lucide="arrow-right"></i><span>Mulai Catat Cuan</span></button>
+        <button class="btn btn-primary setup-submit" type="submit"><span>Mulai Catat Cuan</span><i data-lucide="arrow-right"></i></button>
       </form>
       <div class="setup-secondary-actions">
-        <button type="button" id="setupImportBtn"><i data-lucide="upload"></i><span>Import Backup JSON</span></button>
+        <button type="button" id="setupImportBtn"><i data-lucide="upload"></i><span>Import Backup</span></button>
       </div>
     </section>
   </div>
@@ -756,7 +757,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=73" defer></script>
+  <script src="app.js?v=74" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
