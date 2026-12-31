@@ -1370,10 +1370,19 @@
     .wallet-hero-button-secondary {
       background: #fff;
       border: 1px solid #fff;
-      color: var(--accent-text, var(--accent));
+      color: var(--hero-start, var(--accent));
       font-weight: 700;
+      opacity: 1;
     }
     .wallet-hero-button-secondary:hover { background: color-mix(in srgb, #fff 92%, var(--accent)); }
+    .wallet-hero-button-secondary:disabled {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(255, 255, 255, 0.72);
+      color: color-mix(in srgb, var(--hero-start, var(--accent)) 65%, #334155);
+      opacity: 1;
+      cursor: not-allowed;
+      transform: none;
+    }
     .wallet-hero-button:active { transform: scale(0.98); }
 
     #screen-wallets .wallet-hero-card {
@@ -2467,26 +2476,24 @@
       inset: 0;
       z-index: 10002;
       display: flex;
-      align-items: stretch;
+      align-items: flex-start;
       justify-content: center;
       padding: 0;
       background: var(--bg);
-      height: 100vh;
-      height: 100dvh;
-      min-height: 100svh;
-      overflow: hidden;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
     }
     .setup-overlay[hidden] { display: none !important; }
     #pwaInstallBtn[hidden] { display: none !important; }
     .setup-card {
       width: 100%;
       max-width: 560px;
-      height: 100%;
+      margin-block: auto;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      justify-content: safe center;
-      overflow: hidden;
       padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
       border: none;
       border-radius: 0;
@@ -2559,12 +2566,7 @@
       flex-direction: column;
       gap: 10px;
       margin-top: -8px;
-      flex: 0 1 auto;
-      min-height: 0;
-      max-height: 30dvh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
+      flex: 0 0 auto;
     }
     .setup-wallet-row {
       display: grid;
@@ -2865,8 +2867,28 @@
       padding: 9px 12px;
       border-radius: 10px;
     }
+    input[type="date"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      display: block;
+      text-align: left;
+    }
+    input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+    }
+    input[type="date"]::-webkit-datetime-edit {
+      text-align: left;
+      padding: 0;
+    }
     .modal-sheet input[type="date"] {
-      padding-right: 12px;
+      height: 40px;
+      min-height: 40px;
+      padding: 9px 12px;
+      border-radius: 10px;
     }
     .modal-sheet input[type="date"]::-webkit-calendar-picker-indicator {
       margin-right: 2px;
