@@ -351,7 +351,7 @@
       width: 100%;
       max-width: 1120px;
       margin: 0 auto;
-      padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+      padding: 16px 16px calc(98px + env(safe-area-inset-bottom));
     }
 
     .screen {
@@ -402,9 +402,10 @@
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
-      bottom: max(12px, calc(env(safe-area-inset-bottom) - 10px));
-      width: calc(100% - 28px);
+      bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+      width: calc(100% - 32px);
       max-width: 390px;
+      box-sizing: border-box;
       height: 58px;
       padding: 6px 10px;
       display: grid;
