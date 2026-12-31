@@ -2499,8 +2499,8 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 3px;
-      margin-bottom: 10px;
+      gap: 4px;
+      margin-bottom: 20px;
       flex-shrink: 0;
     }
     .setup-logo {
@@ -2509,7 +2509,7 @@
       border-radius: 14px;
       object-fit: cover;
       display: block;
-      margin-bottom: 2px;
+      margin-bottom: 10px;
     }
     .setup-eyebrow {
       color: var(--accent);
@@ -2520,13 +2520,13 @@
     }
     .setup-heading h1 { font-size: 20px; font-weight: 800; line-height: 1.15; margin: 0; }
     .setup-heading .page-sub { margin: 0; font-size: 12px; }
-    .setup-field { display: grid; gap: 4px; min-width: 0; flex-shrink: 0; }
+    .setup-field { display: grid; gap: 7px; min-width: 0; flex-shrink: 0; }
     .setup-field > span { font-size: 11.5px; color: var(--text-muted); font-weight: 700; }
     .setup-field .input { min-height: 40px; padding: 8px 12px; }
     #setupForm {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
       flex: 0 1 auto;
       min-height: 0;
     }
@@ -2557,18 +2557,19 @@
     .setup-wallet-rows {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
+      margin-top: -8px;
       flex: 0 1 auto;
       min-height: 0;
-      max-height: 32dvh;
+      max-height: 30dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
     }
     .setup-wallet-row {
       display: grid;
-      gap: 8px;
-      padding: 10px 12px;
+      gap: 10px;
+      padding: 12px 14px;
       border: 1px solid var(--border);
       border-radius: 14px;
       background: var(--surface);
@@ -2589,7 +2590,7 @@
       white-space: nowrap;
     }
     .setup-remove-wallet svg { width: 14px; height: 14px; flex-shrink: 0; }
-    .setup-appearance-wrap { display: grid; gap: 6px; flex-shrink: 0; }
+    .setup-appearance-wrap { display: grid; gap: 8px; flex-shrink: 0; }
     .setup-appearance-card {
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -2601,7 +2602,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 9px 12px;
+      padding: 11px 14px;
     }
     .setup-appearance-label { font-size: 12.5px; font-weight: 700; color: var(--text); }
     .setup-mode-segment {
@@ -2646,8 +2647,8 @@
     }
     .setup-appearance-colors-row {
       display: grid;
-      gap: 7px;
-      padding: 9px 12px 10px;
+      gap: 8px;
+      padding: 10px 14px 12px;
     }
     .setup-appearance-sublabel { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
     .setup-theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -2676,14 +2677,14 @@
     .setup-theme-dot.rose { background: #EC4899; }
     .setup-theme-dot.coral { background: #F97316; }
     .setup-theme-dot.slate { background: #334155; }
-    .setup-submit { width: 100%; min-height: 42px; margin-top: 0; flex-shrink: 0; }
+    .setup-submit { width: 100%; min-height: 42px; margin-top: 4px; flex-shrink: 0; }
     .setup-secondary-actions {
       display: flex;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
       gap: 5px 8px;
-      margin-top: 8px;
+      margin-top: 12px;
       flex-shrink: 0;
       color: var(--text-muted);
       font-size: 12px;
