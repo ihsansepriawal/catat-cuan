@@ -2614,7 +2614,10 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .setup-mode-btn > * { pointer-events: none; }
+    .setup-mode-btn > *,
+    .setup-mode-btn svg,
+    .setup-mode-btn i,
+    .setup-mode-btn span { pointer-events: none; }
     .setup-mode-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
     .setup-mode-btn.active {
       background: var(--accent);

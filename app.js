@@ -441,9 +441,7 @@
         overlay.style.display = 'flex';
         const nameInput = document.getElementById('setupUserName');
         nameInput.value = localStorage.getItem(PROFILE_NAME_KEY) || '';
-        document.querySelectorAll('[data-setup-theme-mode]').forEach(button => {
-          button.classList.toggle('active', button.dataset.setupThemeMode === state.theme);
-        });
+        applyTheme();
         document.querySelectorAll('[data-setup-color-theme]').forEach(button => {
           button.classList.toggle('active', button.dataset.setupColorTheme === state.colorTheme);
         });
@@ -3101,10 +3099,20 @@
       });
     });
 
-    document.querySelectorAll('[data-theme-mode], [data-setup-theme-mode]').forEach(button => {
+    document.getElementById('setupOverlay')?.addEventListener('click', async (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const modeButton = target?.closest('[data-setup-theme-mode]');
+      if (!modeButton) return;
+      const nextTheme = modeButton.dataset.setupThemeMode === 'dark' ? 'dark' : 'light';
+      if (nextTheme === state.theme) return;
+      triggerHaptic(10);
+      await setThemeWithTransition(nextTheme, e);
+    });
+
+    document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.addEventListener('click', async (e) => {
-        const nextTheme = e.currentTarget.dataset.themeMode || e.currentTarget.dataset.setupThemeMode;
-        if (!nextTheme || nextTheme === state.theme) return;
+        const nextTheme = e.currentTarget.dataset.themeMode;
+        if (nextTheme === state.theme) return;
         triggerHaptic(10);
         await setThemeWithTransition(nextTheme, e);
       });

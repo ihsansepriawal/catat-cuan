@@ -42,7 +42,7 @@
     }
     if (pinBootLocked) root.classList.add('pin-boot-locked');
   </script>
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=83">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
@@ -557,8 +557,8 @@
             <div class="setup-appearance-mode-row">
               <span class="setup-appearance-label">Mode Tampilan</span>
               <div class="setup-mode-segment" role="group" aria-label="Mode tampilan">
-                <button type="button" class="setup-mode-btn" data-setup-theme-mode="light"><i data-lucide="sun"></i><span>Terang</span></button>
-                <button type="button" class="setup-mode-btn" data-setup-theme-mode="dark"><i data-lucide="moon"></i><span>Gelap</span></button>
+                <button type="button" class="setup-mode-btn" data-setup-theme-mode="light" aria-pressed="false"><i data-lucide="sun"></i><span>Terang</span></button>
+                <button type="button" class="setup-mode-btn" data-setup-theme-mode="dark" aria-pressed="false"><i data-lucide="moon"></i><span>Gelap</span></button>
               </div>
             </div>
             <div class="setup-appearance-divider" aria-hidden="true"></div>
@@ -757,7 +757,7 @@
     </section>
   </div>
 
-  <script src="app.js?v=76" defer></script>
+  <script src="app.js?v=77" defer></script>
 
   <div class="modal-backdrop pin-forgot-modal" id="forgotPinModal" role="dialog" aria-modal="true" aria-labelledby="forgotPinTitle">
     <div class="modal-sheet">
