@@ -1,5 +1,5 @@
     /* =========================================================================
-       1. KONSTANTA & DATA DUMMY AWAL (6 Bulan hingga Desember 2026)
+       1. KONSTANTA & STATE AWAL BERSIH
     ========================================================================= */
     const STORAGE_KEY = 'catat_cuan_prototype_v2';
     const UI_PREFERENCES_KEY = 'catat_cuan_ui_preferences_v1';
@@ -169,58 +169,16 @@
       return theme === 'emerald' ? 'rose' : theme;
     }
 
-    function createSeedState() {
+    function createBlankState() {
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       return {
         theme: 'light',
         colorTheme: 'indigo',
         hideBalance: false,
         settings: createDefaultSettings(),
         activeTab: 'home',
-        selectedMonth: '2026-12',
-        wallets: [
-          { id: 'w-bca', name: 'BCA', type: 'Bank', account: '•••• 3569', initialBalance: 8500000 },
-          { id: 'w-mandiri', name: 'Mandiri', type: 'Bank', account: '•••• 9012', initialBalance: 4200000 },
-          { id: 'w-gopay', name: 'GoPay', type: 'E-Wallet', account: '0812 •••• 7420', initialBalance: 650000 },
-          { id: 'w-dana', name: 'DANA', type: 'E-Wallet', account: '0812 •••• 7420', initialBalance: 450000 },
-          { id: 'w-tunai', name: 'Tunai', type: 'Tunai', account: 'Dompet fisik', initialBalance: 500000 }
-        ],
-        transactions: [
-          // Desember 2026
-          { id: 'tx-101', type: 'income', title: 'Gaji Bulanan', amount: 11500000, category: 'Gaji Bulanan', walletId: 'w-bca', date: '2026-12-25', time: '09:05', note: 'Payroll Desember' },
-          { id: 'tx-102', type: 'expense', title: 'Kopi & Sarapan', amount: 42000, category: 'Makan & Minum', walletId: 'w-gopay', date: '2026-12-28', time: '08:15', note: 'Kopi susu + roti' },
-          { id: 'tx-103', type: 'expense', title: 'Makan Siang', amount: 35000, category: 'Makan & Minum', walletId: 'w-tunai', date: '2026-12-27', time: '12:30', note: 'Nasi padang' },
-          { id: 'tx-104', type: 'expense', title: 'Tagihan Listrik & WiFi', amount: 785000, category: 'Tagihan Listrik & WiFi', walletId: 'w-bca', date: '2026-12-27', time: '14:10', note: 'PLN & Indihome' },
-          { id: 'tx-105', type: 'expense', title: 'Belanja Bulanan', amount: 940000, category: 'Belanja Bulanan', walletId: 'w-mandiri', date: '2026-12-26', time: '18:45', note: 'Supermarket' },
-          { id: 'tx-106', type: 'income', title: 'Freelance UI Design', amount: 2600000, category: 'Freelance', walletId: 'w-bca', date: '2026-12-22', time: '16:20', note: 'Proyek landing page' },
-          { id: 'tx-107', type: 'expense', title: 'Langganan Digital', amount: 186000, category: 'Langganan Digital', walletId: 'w-gopay', date: '2026-12-20', time: '10:00', note: 'Spotify & Cloud' },
-          { id: 'tx-108', type: 'transfer', title: 'Transfer ke GoPay', amount: 500000, category: 'Top Up e-Wallet', walletId: 'w-bca', toWalletId: 'w-gopay', date: '2026-12-19', time: '11:05', note: 'Top Up mingguan' },
-          { id: 'tx-109', type: 'expense', title: 'Setoran Tabungan', amount: 2000000, category: 'Tabungan', walletId: 'w-mandiri', date: '2026-12-15', time: '09:30', note: 'Dana darurat' },
-          { id: 'tx-110', type: 'expense', title: 'Transportasi MRT & Ojol', amount: 245000, category: 'Transportasi', walletId: 'w-dana', date: '2026-12-12', time: '07:50', note: 'Perjalanan kerja' },
-          // November 2026
-          { id: 'tx-201', type: 'income', title: 'Gaji Bulanan', amount: 11200000, category: 'Gaji Bulanan', walletId: 'w-bca', date: '2026-11-25', time: '09:00', note: '' },
-          { id: 'tx-202', type: 'expense', title: 'Tagihan Listrik & WiFi', amount: 760000, category: 'Tagihan Listrik & WiFi', walletId: 'w-bca', date: '2026-11-20', time: '13:15', note: '' },
-          { id: 'tx-203', type: 'expense', title: 'Belanja Bulanan', amount: 1150000, category: 'Belanja Bulanan', walletId: 'w-mandiri', date: '2026-11-15', time: '17:40', note: '' },
-          { id: 'tx-204', type: 'expense', title: 'Makan & Minum', amount: 1680000, category: 'Makan & Minum', walletId: 'w-gopay', date: '2026-11-10', time: '19:00', note: '' },
-          // Oktober 2026
-          { id: 'tx-301', type: 'income', title: 'Gaji Bulanan', amount: 11200000, category: 'Gaji Bulanan', walletId: 'w-bca', date: '2026-10-25', time: '09:00', note: '' },
-          { id: 'tx-302', type: 'income', title: 'Bonus Proyek', amount: 1800000, category: 'Bonus', walletId: 'w-mandiri', date: '2026-10-18', time: '15:20', note: '' },
-          { id: 'tx-303', type: 'expense', title: 'Belanja & Tagihan', amount: 4650000, category: 'Belanja Bulanan', walletId: 'w-bca', date: '2026-10-14', time: '18:00', note: '' },
-          // September 2026
-          { id: 'tx-401', type: 'income', title: 'Gaji Bulanan', amount: 10800000, category: 'Gaji Bulanan', walletId: 'w-bca', date: '2026-09-25', time: '09:00', note: '' },
-          { id: 'tx-402', type: 'expense', title: 'Pengeluaran Rutin', amount: 3950000, category: 'Makan & Minum', walletId: 'w-gopay', date: '2026-09-12', time: '12:00', note: '' },
-          // Agustus 2026
-          { id: 'tx-501', type: 'income', title: 'Gaji & Freelance', amount: 12400000, category: 'Freelance', walletId: 'w-bca', date: '2026-08-25', time: '09:00', note: '' },
-          { id: 'tx-502', type: 'expense', title: 'Belanja & Transport', amount: 4400000, category: 'Transportasi', walletId: 'w-dana', date: '2026-08-19', time: '16:00', note: '' },
-          // Juli 2026
-          { id: 'tx-601', type: 'income', title: 'Gaji Bulanan', amount: 10800000, category: 'Gaji Bulanan', walletId: 'w-bca', date: '2026-07-25', time: '09:00', note: '' },
-          { id: 'tx-602', type: 'expense', title: 'Tagihan & Makan', amount: 3820000, category: 'Tagihan Listrik & WiFi', walletId: 'w-bca', date: '2026-07-16', time: '14:30', note: '' }
-        ]
-      };
-    }
-
-    function createBlankState() {
-      return {
-        ...createSeedState(),
+        selectedMonth: currentMonth,
         wallets: [],
         transactions: [],
         userName: '',
@@ -231,7 +189,7 @@
     /* =========================================================================
        2. STATE MANAGEMENT
     ========================================================================= */
-    let state = createSeedState();
+    let state = createBlankState();
     let dbPromise = null;
     let pendingTabEntrance = null;
     let lastRenderedTab = null;
@@ -387,7 +345,7 @@
     async function initializeState() {
       const db = await openDatabase();
       const stored = await readDatabaseState(db);
-      const seed = createSeedState();
+      const blank = createBlankState();
       const localSetupCompleted = localStorage.getItem(SETUP_COMPLETED_KEY) === 'true';
       const localProfileName = localStorage.getItem(PROFILE_NAME_KEY) || '';
       if (!stored.migrated) {
@@ -401,8 +359,8 @@
         } catch (err) {}
         const migratedDataExists = !!legacy && (legacy.wallets.length > 0 || legacy.transactions.length > 0);
         state = legacy
-          ? { ...seed, ...legacy, userName: localProfileName || legacy.userName || '', setupCompleted: localSetupCompleted || migratedDataExists }
-          : { ...seed, userName: localProfileName, setupCompleted: true };
+          ? { ...blank, ...legacy, userName: localProfileName || legacy.userName || '', setupCompleted: localSetupCompleted || migratedDataExists }
+          : { ...blank, userName: localProfileName, setupCompleted: localSetupCompleted };
         state = applyUIPreferences(normalizeStateSettings(state));
         if (legacy && !localStorage.getItem(UI_PREFERENCES_KEY)) {
           try {
@@ -418,7 +376,7 @@
       } else {
         const storedDataExists = stored.wallets.length > 0 || stored.transactions.length > 0;
         state = applyUIPreferences(normalizeStateSettings({
-          ...seed,
+          ...blank,
           ...(stored.appState || {}),
           wallets: stored.wallets,
           transactions: stored.transactions,
@@ -3742,7 +3700,7 @@
 
           const importingDuringSetup = !document.getElementById('setupOverlay').hidden;
           state = normalizeStateSettings({
-            ...createSeedState(),
+            ...createBlankState(),
             ...backupData,
             wallets: validation.wallets,
             transactions: validation.transactions,
