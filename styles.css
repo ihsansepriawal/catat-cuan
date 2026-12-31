@@ -2510,8 +2510,8 @@
     #setupForm {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      flex: 1;
+      gap: 12px;
+      flex: 0 1 auto;
       min-height: 0;
     }
     .setup-section-heading {
@@ -2542,8 +2542,9 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      flex: 1;
+      flex: 0 1 auto;
       min-height: 0;
+      max-height: 32dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
@@ -2597,6 +2598,9 @@
       border: 1px solid var(--border);
     }
     .setup-mode-btn {
+      position: relative;
+      z-index: 1;
+      pointer-events: auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -2610,6 +2614,7 @@
       font-weight: 700;
       white-space: nowrap;
     }
+    .setup-mode-btn > * { pointer-events: none; }
     .setup-mode-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
     .setup-mode-btn.active {
       background: var(--accent);

@@ -2705,12 +2705,6 @@
     }, true);
 
     document.addEventListener('click', async (e) => {
-      const setupModeBtn = e.target.closest('[data-setup-theme-mode]');
-      if (setupModeBtn) {
-        const mode = setupModeBtn.dataset.setupThemeMode === 'dark' ? 'dark' : 'light';
-        await setThemeWithTransition(mode, e);
-        return;
-      }
       const setupThemeBtn = e.target.closest('[data-setup-color-theme]');
       if (setupThemeBtn) {
         state.colorTheme = setupThemeBtn.dataset.setupColorTheme;
@@ -3107,10 +3101,10 @@
       });
     });
 
-    document.querySelectorAll('[data-theme-mode]').forEach(button => {
+    document.querySelectorAll('[data-theme-mode], [data-setup-theme-mode]').forEach(button => {
       button.addEventListener('click', async (e) => {
-        const nextTheme = e.currentTarget.dataset.themeMode;
-        if (nextTheme === state.theme) return;
+        const nextTheme = e.currentTarget.dataset.themeMode || e.currentTarget.dataset.setupThemeMode;
+        if (!nextTheme || nextTheme === state.theme) return;
         triggerHaptic(10);
         await setThemeWithTransition(nextTheme, e);
       });
